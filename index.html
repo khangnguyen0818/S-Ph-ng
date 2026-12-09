@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
-<script src="config.js?v=202612092044"></script><title>Sổ Phòng</title></head><body>
+<script src="config.js?v=202612092232"></script><title>Sổ Phòng</title></head><body>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1104,6 +1104,14 @@ function rpReadTimes(){
   const ms = modalState, ti = $('#rp-ti'), to = $('#rp-to'); if (!ms || !ms.rp) return;
   if (ti && !ti.disabled && ti.value) ms.rp.ci = sod(ms.rp.ci) + hmOf(ti.value);
   if (to && to.value) ms.rp.co = sod(ms.rp.co) + hmOf(to.value);
+  gioSameDay();
+}
+// Thuê theo giờ: ngày trả đi theo ngày nhận. Giờ trả sau giờ nhận thì cùng ngày; nhỏ hơn (vd 23:00 → 01:00) thì sang hôm sau.
+// (Lỗi cũ: tạo đơn lúc khuya, giờ trả mặc định rơi sang ngày mai; sửa lại 20:00 → 23:00 vẫn giữ ngày mai.)
+function gioSameDay(){
+  const ms = modalState, k = $('#f-kind'); if (!ms || !ms.rp || !k || k.value !== 'gio' || $('#f-ci').disabled) return;
+  let co = sod(ms.rp.ci) + tod(ms.rp.co); if (co <= ms.rp.ci) co += DAY;
+  ms.rp.co = co;
 }
 function rpDraw(){
   const box = $('#rp'), ms = modalState; if (!box || box.classList.contains('hidden') || !ms.rp) return;
@@ -2021,7 +2029,7 @@ const A = {
       if (co <= ci) co = kind === 'gio' ? ci + 2*HOUR : atTime(t + DAY, h.co);
       ms.rpNext = 'ci';
     }
-    rpSet(ci, co);
+    ms.rp = { ci, co }; gioSameDay(); rpDraw();
   },
   useAutoPrice: () => { $('#f-price').value = modalState.auto || 0; bookingRefresh(); },
   depPct: d => {   // cọc nhanh 30/50/100% tiền phòng, làm tròn đến nghìn đồng (100% = đúng tiền phòng)
