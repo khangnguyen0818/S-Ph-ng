@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
-<script src="config.js?v=202612092035"></script><title>Sổ Phòng</title></head><body>
+<script src="config.js?v=202612092044"></script><title>Sổ Phòng</title></head><body>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -510,6 +510,10 @@ const SRC_BADGE = {
 const OTA = ['Booking', 'Agoda', 'Airbnb', 'Traveloka'];
 const srcBadge = (s, cls = '') => { if (!OTA.includes(s)) return ''; const x = SRC_BADGE[s]; return `<span class="src ${cls}" style="background:${x.bg}" title="${esc(s || 'Khác')}">${x.t}</span>`; };
 const METHODS = ['Tiền mặt','Chuyển khoản','Quẹt thẻ','OTA đã thu'];
+// Cách trả mặc định ở mọi ô thu tiền: Chuyển khoản (đa phần khách chuyển khoản, người dùng chốt 09/12/2026); khách OTA thì 'OTA đã thu'.
+const OTA_SRC = ['Booking','Agoda','Airbnb','Traveloka'];
+const defMethod = b => b && OTA_SRC.indexOf(b.source) >= 0 ? 'OTA đã thu' : 'Chuyển khoản';
+const payOpts = b => METHODS.map(m => `<option${m === defMethod(b) ? ' selected' : ''}>${m}</option>`).join('');
 const HK = { sach:'Sạch', ban:'Bẩn', dangdon:'Đang dọn', chokiem:'Chờ kiểm tra', baotri:'Bảo trì' };
 const isActive = b => b.status !== 'cancelled' && b.status !== 'noshow';
 // Bật "tự trả phòng" thì không có khái niệm quá giờ: hết giờ là coi như đã trả.
@@ -1073,7 +1077,7 @@ function openBookingForm({ houseId, roomId, ci, bookingId, at, kindIn }){
      <label class="f">Mã đặt phòng của OTA (nếu có, nhập tay)<input id="f-ota" maxlength="40" value="${esc(b ? b.otaCode : '')}"></label>
      ${showMoney ? `<div class="grid2"><div><label class="f">Giá mỗi phòng (đồng)<input type="number" id="f-price" min="0" step="1000" data-inp="fPrice" value="${b ? b.price : ''}" placeholder="Nhập tiền phòng" ${b && !can(h.id, 'tien', 'sua') ? 'disabled' : ''}></label><div class="small muted" id="f-hint" style="margin:-6px 0 8px"></div></div><div><label class="f">Tiền cọc mỗi phòng<input type="number" id="f-deposit" min="0" step="1000" data-inp="fDep" value="${b ? b.deposit : 0}" ${b && !can(h.id, 'tien', 'sua') ? 'disabled' : ''}></label>${b && !can(h.id, 'tien', 'sua') ? '' : `<div class="row" style="gap:6px;align-items:center;flex-wrap:wrap;margin:-6px 0 4px"><span class="small muted">Cọc nhanh:</span>${[30, 50, 100].map(p => `<button type="button" class="btn sm" data-act="depPct" data-p="${p}">${p}%</button>`).join('')}</div>`}<label class="row small" style="gap:6px;margin:0 0 4px"><span class="muted">Cọc bằng</span><select id="f-depmethod" style="min-height:30px;padding:2px 8px" ${b && !can(h.id, 'tien', 'sua') ? 'disabled' : ''}>${METHODS.map(m => `<option${(b && b.depMethod ? b.depMethod : 'Chuyển khoản') === m ? ' selected' : ''}>${m}</option>`).join('')}</select></label><div class="small" id="f-depinfo"></div></div></div>` : ''}
      ${!b ? `<div id="f-past" class="note hidden"><b>Lượt này đã qua</b>: sẽ lưu thẳng là <b>Đã trả phòng</b> và tính vào doanh thu ngày trả.
-       ${can(h.id, 'tien', 'them') ? `<div class="row" style="margin-top:6px"><label class="row"><input type="checkbox" id="f-paid" checked> Khách đã trả đủ tiền</label><select id="f-paymethod" style="min-height:32px;padding:3px 8px">${METHODS.map(m => `<option>${m}</option>`).join('')}</select></div>` : ''}</div>` : ''}
+       ${can(h.id, 'tien', 'them') ? `<div class="row" style="margin-top:6px"><label class="row"><input type="checkbox" id="f-paid" checked> Khách đã trả đủ tiền</label><select id="f-paymethod" style="min-height:32px;padding:3px 8px">${payOpts(null)}</select></div>` : ''}</div>` : ''}
      <label class="f">Ghi chú<textarea id="f-note" maxlength="300">${esc(b ? b.note : '')}</textarea></label>
      <div class="err hidden" id="f-err"></div>
    </div>
@@ -1293,7 +1297,7 @@ function doCheckin(id){
     <label class="f">Giờ nhận thực tế (mặc định là bây giờ, sửa được)<input type="datetime-local" id="ci-at" data-chg="ciAt" value="${toInput(now)}" required></label>
     <div class="small muted" id="ci-diff"></div>
     ${showM ? `<label class="f">Tiền phòng (tự nhập, cộng phụ thu nhận sớm nếu có)<input type="number" id="ci-price" min="0" step="1000" data-inp="ciPay" value="${b.price}" ${canP ? '' : 'disabled'}></label>` : ''}
-    ${showM && canPay ? `<div class="grid2"><label class="f">Thu lúc nhận phòng<input type="number" id="ci-amt" min="0" step="1000" data-inp="ciAmt" value="${remain}"></label><label class="f">Cách trả<select id="ci-method">${METHODS.map(m => `<option${(b.source && b.source !== 'Trực tiếp' && m === 'OTA đã thu') ? ' selected' : ''}>${m}</option>`).join('')}</select></label></div>
+    ${showM && canPay ? `<div class="grid2"><label class="f">Thu lúc nhận phòng<input type="number" id="ci-amt" min="0" step="1000" data-inp="ciAmt" value="${remain}"></label><label class="f">Cách trả<select id="ci-method">${payOpts(b)}</select></label></div>
       <div class="small muted" id="ci-paynote" style="margin:-4px 0 8px"></div>` : ''}
     <div class="err hidden" id="ci-err"></div>
   </div><div class="modal-f"><button class="btn" type="button" data-act="close">Thôi</button><button class="btn primary" type="submit">Nhận phòng</button></div></form>`);
@@ -1332,7 +1336,7 @@ function openCheckout(id){
     <label class="f">Giờ trả thực tế (mặc định là bây giờ, sửa được)<input type="datetime-local" id="co-at" data-chg="coCalc" value="${toInput(now)}" required></label>
     <div class="small muted" id="co-diff"></div>
     ${showM ? `<div class="grid2"><label class="f">Tiền phòng (tự nhập, cộng phụ thu trả muộn nếu có)<input type="number" id="co-price" data-inp="coCalc" min="0" step="1000" value="${b.price}" ${canP ? '' : 'disabled'}></label><div class="money" style="align-self:end"><span>Đã thu (cọc + thanh toán)</span><span>${money(paid)}</span><span class="tot">Còn phải thu</span><span class="tot red" id="co-remain"></span></div></div>
-      ${canPay ? `<div class="grid2"><label class="f">Thu ngay (tự nhập)<input type="number" id="co-amt" min="0" step="1000" value="0"></label><label class="f">Cách trả<select id="co-method">${METHODS.map(m => `<option${(b.source !== 'Trực tiếp' && m === 'OTA đã thu') ? ' selected' : ''}>${m}</option>`).join('')}</select></label></div>` : ''}` : ''}
+      ${canPay ? `<div class="grid2"><label class="f">Thu ngay (tự nhập)<input type="number" id="co-amt" min="0" step="1000" value="0"></label><label class="f">Cách trả<select id="co-method">${payOpts(b)}</select></label></div>` : ''}` : ''}
     <div class="note">Sau khi trả phòng, phòng ${esc(r.name)} tự chuyển sang <b class="hk-ban">Bẩn</b> và hiện trong danh sách dọn phòng.</div>
     <div class="err hidden" id="co-err"></div>
   </div><div class="modal-f"><button class="btn" type="button" data-act="close">Thôi</button><button class="btn primary" type="submit">Trả phòng</button></div></form>`);
@@ -1400,7 +1404,7 @@ function openPay(id){
   if (!can(h.id, 'tien', 'them')) return toast('Bạn không có quyền thu tiền.', true);
   modalState = { form:'pay', id };
   const remain = Math.max(0, b.price - paidOf(b));
-  openModal(`<form data-form="pay">${mHead('Thu tiền')}<div class="modal-b"><div class="grid2"><label class="f">Số tiền<input type="number" id="p-amt" min="1000" step="1000" value="${remain}" required></label><label class="f">Cách trả<select id="p-method">${METHODS.map(m => `<option>${m}</option>`).join('')}</select></label></div><div class="muted small">Còn phải thu: ${money(remain)}</div></div>
+  openModal(`<form data-form="pay">${mHead('Thu tiền')}<div class="modal-b"><div class="grid2"><label class="f">Số tiền<input type="number" id="p-amt" min="1000" step="1000" value="${remain}" required></label><label class="f">Cách trả<select id="p-method">${payOpts(b)}</select></label></div><div class="muted small">Còn phải thu: ${money(remain)}</div></div>
     <div class="modal-f"><button class="btn" type="button" data-act="close">Thôi</button><button class="btn primary" type="submit">Ghi nhận</button></div></form>`);
 }
 async function cancelBk(id, noshow){
