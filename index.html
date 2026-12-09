@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
-<script src="config.js?v=202612092011"></script><title>Sổ Phòng</title></head><body>
+<script src="config.js?v=202612092021"></script><title>Sổ Phòng</title></head><body>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -932,6 +932,9 @@ function repRange(){
   const s = new Date(d.getFullYear(), d.getMonth(), 1).getTime(), e = new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime();
   return [s, e, 'Tháng ' + (d.getMonth() + 1) + '/' + d.getFullYear()];
 }
+// "Còn phải thu" chỉ tính lượt trả phòng từ lúc bắt đầu ghi tiền thu khi nhận phòng (người dùng chốt 09/12/2026).
+// Lượt cũ trước mốc này không ghi đủ tiền đã thu nên không tính nợ.
+const NO_TINH_TU = new Date('2026-12-09T20:21:00+07:00').getTime();
 const ymd = t => { const d = new Date(t); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
 function vReport(){
   const hs = housesWith('tien'); if (!hs.length) return vNone();
@@ -956,7 +959,7 @@ function vReport(){
   let occ = 0; bs.filter(isActive).forEach(b => { const [a, z] = span(b), o = Math.min(z, e) - Math.max(a, s); if (o > 0) occ += o; });
   const occPct = roomsN ? Math.min(100, occ / (roomsN * (e - s)) * 100) : 0;
   const upcoming = bs.filter(b => b.status === 'booked' && b.ci >= s && b.ci < e);
-  const debts = bs.filter(b => b.status === 'checkedout' && b.price - paidOf(b) > 0).sort((a, b) => b.aco - a.aco);
+  const debts = bs.filter(b => b.status === 'checkedout' && (b.aco || b.co) >= NO_TINH_TU && b.price - paidOf(b) > 0).sort((a, b) => b.aco - a.aco);
   const debtTotal = debts.reduce((a, b) => a + b.price - paidOf(b), 0);
   const roomLbl = b => { const h = H(b.houseId), r = RM(h, b.roomId); return (multi ? h.name + ' · ' : '') + 'P' + (r ? r.name : '?'); };
   const typeLbl = b => { const h = H(b.houseId), r = RM(h, b.roomId); return (multi ? h.name + ' · ' : '') + (r ? typeOf(h, r).name : '?'); };
@@ -1015,7 +1018,7 @@ function vReport(){
     ${table('Theo kiểu thuê', group(b => BKIND[b.kind] || b.kind))}
   </div>
   ${table('Theo phòng', group(roomLbl))}
-  <div class="sec-head"><h2>Còn phải thu</h2><span class="muted small">khách đã trả phòng nhưng chưa thu đủ, mọi thời điểm</span></div>
+  <div class="sec-head"><h2>Còn phải thu</h2><span class="muted small">khách trả phòng từ ${fDT(NO_TINH_TU)} ${fDY(NO_TINH_TU)} nhưng chưa thu đủ</span></div>
   <div class="card"><div class="list">${debts.slice(0, 50).map(b => `<div class="li click" data-act="openBk" data-id="${b.id}"><div class="when" style="font-size:14px;min-width:96px">${fDT(b.aco)}</div><span class="rtag">${esc(RM(H(b.houseId), b.roomId)?.name || '?')}</span><div class="main"><b>${esc(guestName(b))}</b><span class="small muted">${multi ? esc(hName(b.houseId)) + ' · ' : ''}tiền phòng ${money(b.price)} · đã thu ${money(paidOf(b))}</span></div><b class="red num">${money(b.price - paidOf(b))}</b></div>`).join('') || '<div class="empty">Không có khoản nào còn nợ.</div>'}</div></div>`;
 }
 const VIEWS = { today: vToday, cal: vCal, hk: vHK, report: vReport, houses: vHouses, users: vUsers, settings: vSettings, log: vLog, none: vNone };
