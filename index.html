@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
-<script src="config.js?v=202611280957"></script><title>Sổ Phòng</title></head><body>
+<script src="config.js?v=202612091955"></script><title>Sổ Phòng</title></head><body>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1039,7 +1039,7 @@ function openBookingForm({ houseId, roomId, ci, bookingId, at, kindIn }){
      </div>
      <div class="f"><span>Nguồn đặt</span><div class="srcpick">${SOURCES.map(s => `<label class="srcopt"><input type="radio" name="f-source" value="${s}" ${(b ? b.source : 'Trực tiếp') === s ? 'checked' : ''}>${srcBadge(s)}<span>${s}</span></label>`).join('')}</div></div>
      <label class="f">Mã đặt phòng của OTA (nếu có, nhập tay)<input id="f-ota" maxlength="40" value="${esc(b ? b.otaCode : '')}"></label>
-     ${showMoney ? `<div class="grid2"><label class="f">Giá mỗi phòng (đồng)<input type="number" id="f-price" min="0" step="1000" data-inp="fPrice" value="${b ? b.price : ''}" placeholder="Nhập tiền phòng" ${b && !can(h.id, 'tien', 'sua') ? 'disabled' : ''}></label><label class="f">Tiền cọc mỗi phòng<input type="number" id="f-deposit" min="0" step="1000" value="${b ? b.deposit : 0}" ${b && !can(h.id, 'tien', 'sua') ? 'disabled' : ''}></label></div><div class="small muted" id="f-hint"></div>` : ''}
+     ${showMoney ? `<div class="grid2"><label class="f">Giá mỗi phòng (đồng)<input type="number" id="f-price" min="0" step="1000" data-inp="fPrice" value="${b ? b.price : ''}" placeholder="Nhập tiền phòng" ${b && !can(h.id, 'tien', 'sua') ? 'disabled' : ''}></label><label class="f">Tiền cọc mỗi phòng<input type="number" id="f-deposit" min="0" step="1000" data-inp="fDep" value="${b ? b.deposit : 0}" ${b && !can(h.id, 'tien', 'sua') ? 'disabled' : ''}></label></div>${b && !can(h.id, 'tien', 'sua') ? '' : `<div class="row" style="gap:6px;align-items:center;flex-wrap:wrap;margin:-4px 0 6px"><span class="small muted">Cọc nhanh:</span>${[30, 50, 100].map(p => `<button type="button" class="btn sm" data-act="depPct" data-p="${p}">${p}%</button>`).join('')}</div>`}<div class="small" id="f-depinfo"></div><div class="small muted" id="f-hint"></div>` : ''}
      ${!b ? `<div id="f-past" class="note hidden"><b>Lượt này đã qua</b>: sẽ lưu thẳng là <b>Đã trả phòng</b> và tính vào doanh thu ngày trả.
        ${can(h.id, 'tien', 'them') ? `<div class="row" style="margin-top:6px"><label class="row"><input type="checkbox" id="f-paid" checked> Khách đã trả đủ tiền</label><select id="f-paymethod" style="min-height:32px;padding:3px 8px">${METHODS.map(m => `<option>${m}</option>`).join('')}</select></div>` : ''}</div>` : ''}
      <label class="f">Ghi chú<textarea id="f-note" maxlength="300">${esc(b ? b.note : '')}</textarea></label>
@@ -1117,6 +1117,16 @@ function bookingRefresh(){
     const n = ms.sel.size || 1;
     $('#f-hint').innerHTML = `Tiền phòng do bạn tự nhập, app không tự đổi. Giá tham khảo theo bảng giá: ${money(auto)}${!p.disabled && +p.value !== auto ? ` <button type="button" class="btn sm" data-act="useAutoPrice">Điền giá này</button>` : ''}${n > 1 ? ` · ${n} phòng, tổng ${money((+p.value || 0) * n)}` : ''}`;
   }
+  depInfo();
+}
+// Cọc bằng bao nhiêu % tiền phòng (hiện dưới ô cọc)
+const depPctOf = (price, dep) => price > 0 && dep > 0 ? Math.round(dep / price * 100) : 0;
+function depInfo(){
+  const el = $('#f-depinfo'), p = $('#f-price'), d = $('#f-deposit');
+  if (!el || !p || !d) return;
+  const price = +p.value || 0, dep = +d.value || 0, pct = depPctOf(price, dep);
+  el.innerHTML = !dep ? '' : !price ? '<span class="muted">Nhập tiền phòng để xem cọc bằng bao nhiêu %.</span>'
+    : `Cọc = <b>${pct}%</b> tiền phòng${dep > price ? ' <span class="red">(cọc lớn hơn tiền phòng)</span>' : ''}`;
 }
 function readTimes(b){
   const g = id => { const e = $('#' + id); return e ? fromInput(e.value) : null; };
@@ -1232,7 +1242,7 @@ function openBooking(id){
        <dt>Phòng hiện</dt><dd><span class="pill hk-${r.hk}">${HK[r.hk]}</span>${gateOf(h, r) ? ` · ${esc(gateOf(h, r).name)}` : ''}</dd>
        ${canE && (b.status === 'booked' || b.status === 'inhouse') ? `<dt>Gửi khách</dt><dd>${b.infoSent ? 'đã gửi thông tin lúc ' + fDT(b.infoSent) : '<span class="late-text">chưa gửi thông tin nhận phòng</span>'}</dd>` : ''}
      </dl>
-     ${showM ? `<div class="card" style="padding:12px"><div class="money"><span>Tiền phòng</span><span>${money(b.price)}</span><span>Tiền cọc</span><span>− ${money(b.deposit)}</span>${b.payments.map(p => `<span class="muted">${p.amt < 0 ? 'Hoàn tiền' : 'Đã thu'} · ${esc(p.method)} · ${fDT(p.at)}</span><span>${p.amt < 0 ? '+ ' + money(-p.amt) : '− ' + money(p.amt)}</span>`).join('')}<span class="tot">${remain > 0 ? 'Còn phải thu' : remain < 0 ? 'Thu thừa' : 'Đã thu đủ'}</span><span class="tot ${remain > 0 ? 'red' : ''}">${money(Math.abs(remain))}</span></div>
+     ${showM ? `<div class="card" style="padding:12px"><div class="money"><span>Tiền phòng</span><span>${money(b.price)}</span><span>Tiền cọc${depPctOf(b.price, b.deposit) ? ` (${depPctOf(b.price, b.deposit)}%)` : ''}</span><span>− ${money(b.deposit)}</span>${b.payments.map(p => `<span class="muted">${p.amt < 0 ? 'Hoàn tiền' : 'Đã thu'} · ${esc(p.method)} · ${fDT(p.at)}</span><span>${p.amt < 0 ? '+ ' + money(-p.amt) : '− ' + money(p.amt)}</span>`).join('')}<span class="tot">${remain > 0 ? 'Còn phải thu' : remain < 0 ? 'Thu thừa' : 'Đã thu đủ'}</span><span class="tot ${remain > 0 ? 'red' : ''}">${money(Math.abs(remain))}</span></div>
        ${remain > 0 && b.status !== 'cancelled' ? `<div class="note" style="margin-top:10px"><b>Chuyển khoản:</b> ${esc(h.bank.name)} · ${esc(h.bank.acc)} · ${esc(h.bank.holder)} · Số tiền ${money(remain)} · Nội dung “${esc(qrContent)}”.<br>Bản thật sẽ hiện ảnh mã VietQR có sẵn số tiền.</div>` : ''}</div>` : ''}
    </div>
    <div class="modal-f">${acts.join('')}<span class="grow"></span><button class="btn ghost" data-act="close">Đóng</button></div>`);
@@ -1966,6 +1976,12 @@ const A = {
     rpSet(ci, co);
   },
   useAutoPrice: () => { $('#f-price').value = modalState.auto || 0; bookingRefresh(); },
+  depPct: d => {   // cọc nhanh 30/50/100% tiền phòng, làm tròn đến nghìn đồng (100% = đúng tiền phòng)
+    const price = +$('#f-price').value || 0, p = +d.p;
+    if (!price){ $('#f-depinfo').innerHTML = '<span class="red">Nhập tiền phòng trước rồi bấm chọn % cọc.</span>'; $('#f-price').focus(); return; }
+    $('#f-deposit').value = p >= 100 ? price : Math.round(price * p / 100 / 1000) * 1000;
+    depInfo();
+  },
   cancelBk: d => cancelBk(d.id, false),
   noshowBk: d => cancelBk(d.id, true),
   delBk: d => delBk(d.id),
@@ -2068,6 +2084,7 @@ document.addEventListener('input', e => {
   const el = e.target;
   if (el.dataset.inp === 'calQ'){ clearTimeout(qTimer); qTimer = setTimeout(() => { ui.q = el.value; const pos = el.selectionStart; render(); const n = $('#calQ'); if (n){ n.focus(); try { n.setSelectionRange(pos, pos); } catch(_){} } }, 250); }
   if (el.dataset.inp === 'fPrice') bookingRefresh();
+  if (el.dataset.inp === 'fDep') depInfo();
   if (el.dataset.inp === 'coCalc') coCalc();
 });
 const FORMS = {
