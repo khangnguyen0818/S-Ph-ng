@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
-<script src="config.js?v=202612092021"></script><title>Sổ Phòng</title></head><body>
+<script src="config.js?v=202612092035"></script><title>Sổ Phòng</title></head><body>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -972,20 +972,20 @@ function vReport(){
   const uname = id => (S.users.find(u => u.id === id) || {}).name || '';
   const rc = [];
   bs.forEach(b => {
-    if (b.deposit) rc.push({ t: b.createdAt > (b.co || 0) ? b.ci : (b.createdAt || b.ci), amt: b.deposit, method: 'Cọc', loai: 'Tiền cọc', by: uname(b.createdBy), b });
+    if (b.deposit) rc.push({ t: b.createdAt > (b.co || 0) ? b.ci : (b.createdAt || b.ci), amt: b.deposit, method: b.depMethod || 'Cọc (chưa rõ)', loai: 'Tiền cọc', by: uname(b.createdBy), b });
     (b.payments || []).forEach(p => rc.push({ t: p.at, amt: p.amt, method: p.method, by: p.by || '', b,
       loai: p.method === 'Hoàn cọc' ? 'Hoàn cọc' : p.kind === 'ci' ? 'Thu khi nhận phòng' : p.kind === 'co' ? 'Thu khi trả phòng' : 'Thu thêm' }));
   });
   const rcIn = rc.filter(r => r.t >= s && r.t < e).sort((a, b) => a.t - b.t);
   const rcReal = rcIn.filter(r => r.method !== 'OTA đã thu'), otaSum = rcIn.filter(r => r.method === 'OTA đã thu').reduce((a, r) => a + r.amt, 0);
   const realTotal = rcReal.reduce((a, r) => a + r.amt, 0);
-  const COLS = ['Tiền mặt', 'Chuyển khoản', 'Quẹt thẻ', 'Cọc', 'Hoàn cọc'].filter(m => rcReal.some(r => r.method === m));
+  const COLS = ['Tiền mặt', 'Chuyển khoản', 'Quẹt thẻ', 'Cọc (chưa rõ)', 'Hoàn cọc'].filter(m => rcReal.some(r => r.method === m));
   if (rcReal.some(r => COLS.indexOf(r.method) < 0)) COLS.push('Khác');
   const colOf = r => COLS.indexOf(r.method) >= 0 ? r.method : 'Khác';
   const sumBy = (list, col) => list.filter(r => colOf(r) === col).reduce((a, r) => a + r.amt, 0);
   const cashDays = []; if (e - s <= 62 * DAY) for (let t = s; t < e; t = sod(t + DAY + 2*HOUR)){ const t2 = sod(t + DAY + 2*HOUR); cashDays.push({ t, list: rcReal.filter(r => r.t >= t && r.t < t2) }); }
   const vm = v => v ? `<span class="${v < 0 ? 'red' : ''}">${money(v)}</span>` : '<span class="muted">—</span>';
-  const rcRow = r => `<tr class="small"><td class="num">${fDT(r.t)}</td><td colspan="${COLS.length + 1}"><span class="rtag">${esc(RM(H(r.b.houseId), r.b.roomId)?.name || '?')}</span> ${esc(guestName(r.b))} · ${esc(r.loai)}${r.method !== 'Cọc' && r.method !== 'Hoàn cọc' ? ' · ' + esc(r.method) : ''}${r.by ? ' · <b>' + esc(r.by) + '</b> thu' : ''}</td><td class="num" style="text-align:right">${vm(r.amt)}</td></tr>`;
+  const rcRow = r => `<tr class="small"><td class="num">${fDT(r.t)}</td><td colspan="${COLS.length + 1}"><span class="rtag">${esc(RM(H(r.b.houseId), r.b.roomId)?.name || '?')}</span> ${esc(guestName(r.b))} · ${esc(r.loai)}${r.method !== 'Cọc (chưa rõ)' && r.method !== 'Hoàn cọc' ? ' · ' + esc(r.method) : ''}${r.by ? ' · <b>' + esc(r.by) + '</b> thu' : ''}</td><td class="num" style="text-align:right">${vm(r.amt)}</td></tr>`;
   const staffRows = (() => { const m = new Map(); rcReal.forEach(r => { const k = r.by || '(không rõ người thu)', g = m.get(k) || { n:0, cash:0, v:0 }; g.n++; g.v += r.amt; if (r.method === 'Tiền mặt') g.cash += r.amt; m.set(k, g); }); return [...m.entries()].sort((a, b) => b[1].v - a[1].v); })();
   const cashCard = `<div class="sec-head"><h2>Tiền thực nhận</h2><span class="muted small">tiền về tay trong kỳ: cọc, thu khi nhận / trả phòng, thu thêm, trừ hoàn cọc</span></div>
   <div class="tiles"><div class="tile"><b>${money(realTotal)}</b><span>Tổng thực nhận</span></div>${COLS.map(c => `<div class="tile"><b>${money(sumBy(rcReal, c))}</b><span>${esc(c)}</span></div>`).join('')}${otaSum ? `<div class="tile"><b>${money(otaSum)}</b><span>OTA đã thu (không cộng vào thực nhận)</span></div>` : ''}</div>
@@ -993,7 +993,7 @@ function vReport(){
     const tot = x.list.reduce((a, r) => a + r.amt, 0), open = ui.cashDay === x.t && x.list.length;
     return `<tr ${x.list.length ? `data-act="cashDay" data-t="${x.t}"` : ''} style="${x.list.length ? 'cursor:pointer;' : ''}${sod(Date.now()) === x.t ? 'background:var(--accent-soft)' : ''}"><td class="num">${x.list.length ? (open ? '▾ ' : '▸ ') : ''}${WD[new Date(x.t).getDay()]} ${fD(x.t)}</td><td class="c num">${x.list.length || ''}</td>${COLS.map(c => `<td class="num" style="text-align:right">${vm(sumBy(x.list, c))}</td>`).join('')}<td class="num" style="text-align:right"><b>${vm(tot)}</b></td></tr>${open ? x.list.map(rcRow).join('') : ''}`;
   }).join('')}</tbody></table></div></div>` : ''}
-  <div class="card" style="margin-bottom:14px"><h3 style="margin-bottom:8px">Theo nhân viên thu</h3>${staffRows.length ? `<div class="tbl-wrap"><table><thead><tr><th>Người thu</th><th class="c">Khoản</th><th style="text-align:right">Tiền mặt</th><th style="text-align:right">Tổng</th></tr></thead><tbody>${staffRows.map(([k, g]) => `<tr><td>${esc(k)}</td><td class="c num">${g.n}</td><td class="num" style="text-align:right">${vm(g.cash)}</td><td class="num" style="text-align:right"><b>${vm(g.v)}</b></td></tr>`).join('')}</tbody></table></div><p class="muted small" style="margin:8px 0 0">Tiền cọc ghi cho người tạo lượt đặt. Cọc không ghi cách trả nên không tính vào cột tiền mặt.</p>` : '<div class="empty">Chưa có khoản thu nào trong kỳ này.</div>'}</div>`;
+  <div class="card" style="margin-bottom:14px"><h3 style="margin-bottom:8px">Theo nhân viên thu</h3>${staffRows.length ? `<div class="tbl-wrap"><table><thead><tr><th>Người thu</th><th class="c">Khoản</th><th style="text-align:right">Tiền mặt</th><th style="text-align:right">Tổng</th></tr></thead><tbody>${staffRows.map(([k, g]) => `<tr><td>${esc(k)}</td><td class="c num">${g.n}</td><td class="num" style="text-align:right">${vm(g.cash)}</td><td class="num" style="text-align:right"><b>${vm(g.v)}</b></td></tr>`).join('')}</tbody></table></div><p class="muted small" style="margin:8px 0 0">Tiền cọc ghi cho người tạo lượt đặt, theo ô "Cọc bằng" lúc đặt phòng. Lượt đặt cũ chưa có ô này nằm ở cột "Cọc (chưa rõ)", không tính vào tiền mặt.</p>` : '<div class="empty">Chưa có khoản thu nào trong kỳ này.</div>'}</div>`;
   const presets = [['today','Hôm nay'],['7d','7 ngày'],['month','Tháng này'],['lastmonth','Tháng trước'],['custom','Tùy chọn']];
   return `<div class="sec-head"><h2>Báo cáo doanh thu</h2><span class="muted small">${esc(label)}${multi ? ' · ' + hs.length + ' nhà' : ' · ' + esc(hs[0].name)}</span></div>
   <div class="cal-tools"><div class="seg">${presets.map(([k, n]) => `<button data-act="repP" data-p="${k}" class="${(ui.repP || 'month') === k ? 'on' : ''}">${n}</button>`).join('')}</div>
@@ -1071,7 +1071,7 @@ function openBookingForm({ houseId, roomId, ci, bookingId, at, kindIn }){
      </div>
      <div class="f"><span>Nguồn đặt</span><div class="srcpick">${SOURCES.map(s => `<label class="srcopt"><input type="radio" name="f-source" value="${s}" ${(b ? b.source : 'Trực tiếp') === s ? 'checked' : ''}>${srcBadge(s)}<span>${s}</span></label>`).join('')}</div></div>
      <label class="f">Mã đặt phòng của OTA (nếu có, nhập tay)<input id="f-ota" maxlength="40" value="${esc(b ? b.otaCode : '')}"></label>
-     ${showMoney ? `<div class="grid2"><div><label class="f">Giá mỗi phòng (đồng)<input type="number" id="f-price" min="0" step="1000" data-inp="fPrice" value="${b ? b.price : ''}" placeholder="Nhập tiền phòng" ${b && !can(h.id, 'tien', 'sua') ? 'disabled' : ''}></label><div class="small muted" id="f-hint" style="margin:-6px 0 8px"></div></div><div><label class="f">Tiền cọc mỗi phòng<input type="number" id="f-deposit" min="0" step="1000" data-inp="fDep" value="${b ? b.deposit : 0}" ${b && !can(h.id, 'tien', 'sua') ? 'disabled' : ''}></label>${b && !can(h.id, 'tien', 'sua') ? '' : `<div class="row" style="gap:6px;align-items:center;flex-wrap:wrap;margin:-6px 0 4px"><span class="small muted">Cọc nhanh:</span>${[30, 50, 100].map(p => `<button type="button" class="btn sm" data-act="depPct" data-p="${p}">${p}%</button>`).join('')}</div>`}<div class="small" id="f-depinfo"></div></div></div>` : ''}
+     ${showMoney ? `<div class="grid2"><div><label class="f">Giá mỗi phòng (đồng)<input type="number" id="f-price" min="0" step="1000" data-inp="fPrice" value="${b ? b.price : ''}" placeholder="Nhập tiền phòng" ${b && !can(h.id, 'tien', 'sua') ? 'disabled' : ''}></label><div class="small muted" id="f-hint" style="margin:-6px 0 8px"></div></div><div><label class="f">Tiền cọc mỗi phòng<input type="number" id="f-deposit" min="0" step="1000" data-inp="fDep" value="${b ? b.deposit : 0}" ${b && !can(h.id, 'tien', 'sua') ? 'disabled' : ''}></label>${b && !can(h.id, 'tien', 'sua') ? '' : `<div class="row" style="gap:6px;align-items:center;flex-wrap:wrap;margin:-6px 0 4px"><span class="small muted">Cọc nhanh:</span>${[30, 50, 100].map(p => `<button type="button" class="btn sm" data-act="depPct" data-p="${p}">${p}%</button>`).join('')}</div>`}<label class="row small" style="gap:6px;margin:0 0 4px"><span class="muted">Cọc bằng</span><select id="f-depmethod" style="min-height:30px;padding:2px 8px" ${b && !can(h.id, 'tien', 'sua') ? 'disabled' : ''}>${METHODS.map(m => `<option${(b && b.depMethod ? b.depMethod : 'Chuyển khoản') === m ? ' selected' : ''}>${m}</option>`).join('')}</select></label><div class="small" id="f-depinfo"></div></div></div>` : ''}
      ${!b ? `<div id="f-past" class="note hidden"><b>Lượt này đã qua</b>: sẽ lưu thẳng là <b>Đã trả phòng</b> và tính vào doanh thu ngày trả.
        ${can(h.id, 'tien', 'them') ? `<div class="row" style="margin-top:6px"><label class="row"><input type="checkbox" id="f-paid" checked> Khách đã trả đủ tiền</label><select id="f-paymethod" style="min-height:32px;padding:3px 8px">${METHODS.map(m => `<option>${m}</option>`).join('')}</select></div>` : ''}</div>` : ''}
      <label class="f">Ghi chú<textarea id="f-note" maxlength="300">${esc(b ? b.note : '')}</textarea></label>
@@ -1187,7 +1187,7 @@ function saveBooking(){
   const pl = { id: b ? b.id : '', houseId: h.id, rooms, kind, ci, co, aci: f.aci, aco: f.aco, adults: +v('f-adults') || 1, children: +v('f-children') || 0,
     source: (document.querySelector('input[name="f-source"]:checked') || {}).value || 'Trực tiếp', otaCode: (v('f-ota') || '').trim(), note: (v('f-note') || '').trim() };
   if ($('#f-name') && !$('#f-name').disabled){ pl.guestName = v('f-name').trim(); pl.guestPhone = v('f-phone').trim(); }
-  if ($('#f-price') && !$('#f-price').disabled){ pl.price = +v('f-price') || 0; pl.deposit = +v('f-deposit') || 0; }
+  if ($('#f-price') && !$('#f-price').disabled){ pl.price = +v('f-price') || 0; pl.deposit = +v('f-deposit') || 0; pl.depMethod = $('#f-depmethod') ? v('f-depmethod') : 'Chuyển khoản'; }
   const past = !b && co <= Date.now();
   if (past && $('#f-paid')){ pl.paidFull = $('#f-paid').checked; pl.payMethod = $('#f-paymethod').value; }
   const apply = () => {
@@ -1197,9 +1197,9 @@ function saveBooking(){
       if (b.status === 'booked') b.ci = ci;
       if (b.status !== 'checkedout') b.co = co;
       if (f.aci) b.aci = f.aci; if (f.aco) b.aco = f.aco;
-      if (pl.price !== undefined){ b.price = pl.price; b.deposit = pl.deposit; }
+      if (pl.price !== undefined){ b.price = pl.price; b.deposit = pl.deposit; b.depMethod = pl.depMethod; }
     } else rooms.forEach(rid => S.bookings.push({ id: 'tmp' + uid(), houseId: h.id, roomId: rid, groupId: '', kind, status: past ? 'checkedout' : 'booked', ci, co, aci: past ? ci : null, aco: past ? co : null,
-      guest: guest({ name: '', phone: '' }), source: pl.source, otaCode: pl.otaCode, note: pl.note, price: pl.price || 0, deposit: pl.deposit || 0,
+      guest: guest({ name: '', phone: '' }), source: pl.source, otaCode: pl.otaCode, note: pl.note, price: pl.price || 0, deposit: pl.deposit || 0, depMethod: pl.depMethod || '',
       payments: past && pl.paidFull && (pl.price || 0) > (pl.deposit || 0) ? [{ amt: pl.price - (pl.deposit || 0), method: pl.payMethod, at: co, by: me.name }] : [] }));
   };
   call('saveBooking', pl, { apply });
