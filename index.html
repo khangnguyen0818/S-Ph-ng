@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
-<script src="config.js?v=202612100842"></script><title>Sổ Phòng</title></head><body>
+<script src="config.js?v=202612100901"></script><title>Sổ Phòng</title></head><body>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -174,9 +174,11 @@ label.f > input,label.f > select,label.f > textarea{color:var(--ink);font-size:1
 .cal-group{position:sticky;left:0;display:inline-block;padding:8px 10px 4px;font-family:var(--f-display);font-weight:700;font-size:13px;color:var(--accent)}
 .cal-grouprow{border-top:1px solid var(--line);background:var(--surface-2)}
 .cal-row{display:flex;height:var(--rowh);border-top:1px solid var(--line)}
-.cal-subrow{display:flex;align-items:center;height:28px;border-top:1px solid var(--line);background:color-mix(in srgb,var(--accent-soft) 45%,var(--surface))}
-.cal-sub,.list-sub{position:sticky;left:0;padding:0 10px;font-size:12px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.05em;white-space:nowrap}
-.list-sub{display:block;padding:12px 4px 4px;border-top:1px solid var(--line)}
+/* Dòng loại phòng (Ban công, Cửa sổ…) trên Lịch: dải màu đậm, chữ sáng, để không lẫn với các dòng phòng (người dùng yêu cầu 10/12/2026). */
+.cal-subrow{display:flex;align-items:center;height:32px;border-top:2px solid var(--ink);background:var(--ink)}
+.cal-sub,.list-sub{position:sticky;left:0;padding:0 12px;font-size:14px;font-weight:800;color:var(--surface);background:var(--ink);text-transform:uppercase;letter-spacing:.06em;white-space:nowrap}
+.cal-sub::before,.list-sub::before{content:"▸ ";color:var(--brass)}
+.list-sub{display:block;padding:7px 12px;margin-top:10px;border-radius:8px}
 .list-sub:first-child{border-top:0;padding-top:0}
 .cal-name{position:sticky;left:0;z-index:5;flex:0 0 var(--namew);display:flex;align-items:center;gap:7px;padding:0 8px;background:var(--surface);border-right:1px solid var(--line);min-width:0}
 .cal-name b{font-family:var(--f-display);font-size:15px}
