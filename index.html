@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
-<script src="config.js?v=202612101024"></script><title>Sổ Phòng</title></head><body>
+<script src="config.js?v=202612101120"></script><title>Sổ Phòng</title></head><body>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -633,7 +633,7 @@ function vToday(){
   const rooms = hs.flatMap(h => h.rooms.map(r => ({ h, r })));
   const free = rooms.filter(({ r }) => !inhouse.some(b => b.roomId === r.id) && !blocks.some(b => b.roomId === r.id) && r.hk !== 'baotri');
   const hkH = hs.filter(h => can(h.id, 'donphong'));
-  const dirty = hkItems(hkH).filter(i => i.cat <= 2);
+  const dirty = hkItems(hkH).filter(i => i.cat <= 2 || i.cat === 4);   // gồm cả phòng khách yêu cầu dọn
   const multi = hs.length > 1;
   const roomCell = b => { const h = H(b.houseId), r = RM(h, b.roomId); return `<span class="rtag">${esc(r ? r.name : '?')}</span>`; };
   const hc = b => multi ? `<span class="chip house">${esc(hName(b.houseId))}</span> ` : '';
@@ -785,7 +785,7 @@ function vCalList(hs){
 }
 
 /* ====== DỌN PHÒNG ====== */
-const HKG = { 1:'Gấp — có khách nhận phòng hôm nay', 2:'Cần dọn — khách đã trả phòng', 3:'Sắp trả phòng (trong 2 giờ)', 4:'Khách đang ở', 5:'Chờ kiểm tra', 6:'Bảo trì', 7:'Sạch, sẵn sàng' };
+const HKG = { 1:'Gấp — có khách nhận phòng hôm nay', 2:'Cần dọn — khách đã trả phòng', 3:'Sắp trả phòng (trong 2 giờ)', 4:'Khách yêu cầu dọn', 5:'Chờ kiểm tra', 6:'Bảo trì', 7:'Sạch, sẵn sàng', 8:'Khách đang ở (không cần dọn)' };
 function hkItems(hs){
   const now = Date.now(), T = sod(now), E = T + DAY, items = [];
   for (const h of hs) for (const r of h.rooms){
@@ -799,8 +799,8 @@ function hkItems(hs){
     else if (inb && r.hkOut === inb.id) cat = 7;   // khách đã đi sớm, buồng phòng đã dọn, chờ lễ tân trả phòng
     else if (inb){
       if (inb.co - now <= S.settings.prepH*HOUR){ cat = 3; key = inb.co; }
-      else if (!r.dnd && (r.hk !== 'sach' || (r.hkDoneAt || 0) < T)){ cat = 4; key = inb.co; }
-      else cat = 7;
+      else if (r.hkReq){ cat = 4; key = r.hkReq; }   // khách yêu cầu dọn
+      else { cat = 8; key = inb.co; }                 // khách đang ở: không cần dọn, trừ khi khách yêu cầu (người dùng chốt 10/12/2026)
     }
     else if (r.hk === 'ban' || r.hk === 'dangdon' || r.hk === 'chokiem'){ if (arrToday){ cat = 1; key = next.ci; } else { cat = 2; key = lastOut ? lastOut.aco : 0; } }
     else cat = 7;
@@ -827,11 +827,11 @@ function vHK(){
     else if (lastOut && lastOut.aco > T - 12*HOUR) lines.push(`<div class="hk-line"><span class="k">Khách đã trả phòng lúc</span><span class="v">${fDT(lastOut.aco)}</span><span class="muted small">(${dur(now - lastOut.aco)} trước)</span></div>`);
     if (next) lines.push(`<div class="hk-line"><span class="k">Khách mới nhận phòng</span><span class="v">${fDT(next.ci)}</span>${it.arrToday ? `<span class="countdown ${red ? 'red' : ''}">${next.ci > now ? 'còn ' + dur(next.ci - now) : 'đã tới giờ'}</span>` : ''}${can(hid, 'khach') ? `<span class="muted small">${esc(next.guest.name)}</span>` : ''}</div>`);
     if (!outDone && r.hk === 'sach' && r.hkBy && r.hkDoneAt > now - 12*HOUR) lines.push(`<div class="hk-line"><span class="k">Dọn xong lúc</span><span class="v">${fDT(r.hkDoneAt)}</span><span class="muted small">bởi ${esc(uname(r.hkBy))}</span></div>`);
-    if (r.dnd && inb) lines.push(`<div class="hk-line"><span class="chip">Khách không muốn dọn</span></div>`);
+    if (inb && !outDone && r.hkReq) lines.push(`<div class="hk-line"><span class="k">Khách yêu cầu dọn lúc</span><span class="v">${fDT(r.hkReq)}</span>${r.hkReq > now ? `<span class="countdown">còn ${dur(r.hkReq - now)}</span>` : `<span class="countdown red">đã tới giờ</span>`}${r.hkReqNote ? `<span class="muted small">${esc(r.hkReqNote)}</span>` : ''}</div>`);
     if (r.hkNote) lines.push(`<div class="hk-line"><span class="k">Ghi chú:</span><span>${esc(r.hkNote)}</span></div>`);
     const btn = [];
     if (canDo){
-      if (r.hk === 'ban' || r.hk === 'dangdon' || r.hk === 'chokiem' || (it.cat === 4 && r.hk === 'sach')) btn.push(`<button class="btn primary big" data-act="hk" data-op="clean" data-h="${hid}" data-r="${r.id}">Đã dọn xong</button>`);
+      if (r.hk === 'ban' || r.hk === 'dangdon' || r.hk === 'chokiem' || it.cat === 4) btn.push(`<button class="btn primary big" data-act="hk" data-op="clean" data-h="${hid}" data-r="${r.id}">Đã dọn xong</button>`);
       if (inb && !outDone && r.hk !== 'baotri') btn.push(it.cat === 3
         ? `<button class="btn primary big" data-act="hk" data-op="cleanOut" data-h="${hid}" data-r="${r.id}" title="Khách đã đi (trả sớm), phòng đã dọn">Đã dọn xong</button>`
         : `<button class="btn sm" data-act="hk" data-op="cleanOut" data-h="${hid}" data-r="${r.id}">Khách đã đi · đã dọn</button>`);
@@ -840,7 +840,9 @@ function vHK(){
     }
     if (canDo && r.hk !== 'baotri') btn.push(`<button class="btn sm" data-act="hk" data-op="broken" data-h="${hid}" data-r="${r.id}">Báo hỏng</button>`);
     if (canDo) btn.push(`<button class="btn sm ghost" data-act="hk" data-op="note" data-h="${hid}" data-r="${r.id}">Ghi chú</button>`);
-    if (canDo && inb) btn.push(`<button class="btn sm ghost" data-act="hk" data-op="dnd" data-h="${hid}" data-r="${r.id}">${r.dnd ? 'Bỏ “không dọn”' : 'Khách không muốn dọn'}</button>`);
+    if (inb && !outDone && (canDo || can(hid, 'datphong', 'sua'))) btn.push(r.hkReq
+      ? `<button class="btn sm ghost" data-act="hk" data-op="unreq" data-h="${hid}" data-r="${r.id}">Hủy yêu cầu dọn</button>`
+      : `<button class="btn sm" data-act="hk" data-op="req" data-h="${hid}" data-r="${r.id}">🧹 Khách yêu cầu dọn</button>`);
     const assign = canAssign ? `<label class="row small muted" style="gap:6px">Giao cho <select data-chg="assign" data-h="${hid}" data-r="${r.id}" style="min-height:30px;padding:3px 8px"><option value="">— Chưa giao —</option>${staff(h).map(u => `<option value="${u.id}"${r.assignee === u.id ? ' selected' : ''}>${esc(u.name)}</option>`).join('')}</select></label>` : (r.assignee ? `<span class="small muted">Giao cho: ${esc(uname(r.assignee))}</span>` : '');
     return `<article class="hk-card c${it.cat} ${red ? 'is-red' : ''}">
       <div class="keytag hk-${r.hk}"><span class="hole"></span><b>${esc(r.name)}</b><small>Tầng ${r.floor}</small></div>
@@ -851,8 +853,8 @@ function vHK(){
         ${assign}
       </div></article>`;
   };
-  const groups = [1,2,3,4,5,6,7].map(c => ({ c, list: items.filter(i => i.cat === c) })).filter(g => g.list.length);
-  const need = items.filter(i => i.cat <= 2).length;
+  const groups = [1,2,4,3,8,5,6,7].map(c => ({ c, list: items.filter(i => i.cat === c) })).filter(g => g.list.length);
+  const need = items.filter(i => i.cat <= 2 || i.cat === 4).length;
   return `<div class="sec-head"><h2>Dọn phòng</h2><span class="muted small">${need ? `${need} phòng cần dọn · phòng gấp nhất đứng đầu` : 'Không có phòng nào cần dọn gấp'}</span><span class="grow"></span>
       <button class="btn ${ui.hkMine ? 'on' : ''}" data-act="hkMine">Phòng của tôi</button></div>
     ${groups.map(g => {
@@ -1380,7 +1382,7 @@ function doCheckout(){
   call('checkout', { id: b.id, at: t, price, amt, method }, { apply: () => {
     Object.assign(b, { status: 'checkedout', aco: t }); if (price !== null) b.price = price;
     if (amt > 0) b.payments.push({ amt, method, at: Date.now(), by: me.name, kind: 'co' });
-    if (r.hkOut === b.id) r.hkOut = ''; else Object.assign(r, { hk: 'ban', hkBy: '', hkStart: null, hkEnd: null });
+    Object.assign(r, { hkReq: null, hkReqNote: '' }); if (r.hkOut === b.id) r.hkOut = ''; else Object.assign(r, { hk: 'ban', hkBy: '', hkStart: null, hkEnd: null });
   } });
 }
 function openExtend(id){
@@ -1752,14 +1754,25 @@ function openSendInfo(id){
 async function hkOp(op, hid, rid){
   const h = H(hid), r = RM(h, rid), now = Date.now();
   if (op === 'pass' || op === 'fail'){ if (!can(hid, 'kiemtra', 'sua')) return toast('Chỉ người có quyền kiểm tra mới duyệt được.', true); }
+  else if (op === 'req' || op === 'unreq'){ if (!can(hid, 'donphong', 'sua') && !can(hid, 'datphong', 'sua')) return toast('Bạn không có quyền ghi yêu cầu dọn.', true); }
   else if (!can(hid, 'donphong', 'sua')) return toast('Bạn không có quyền đổi trạng thái phòng.', true);
+  if (op === 'req'){
+    // Khách đang ở yêu cầu dọn phòng: chọn giờ dọn (mặc định ngay bây giờ) và ghi chú nếu có.
+    modalState = { form:'hkreq', hid, rid };
+    return openModal(`<form data-form="hkreq">${mHead('Khách phòng ' + esc(r.name) + ' yêu cầu dọn')}<div class="modal-b">
+      <div class="f"><span>Dọn lúc</span><div class="row"><button type="button" class="btn sm" data-act="reqAt" data-m="0">Ngay bây giờ</button><button type="button" class="btn sm" data-act="reqAt" data-m="30">+30 phút</button><button type="button" class="btn sm" data-act="reqAt" data-m="60">+1 giờ</button><button type="button" class="btn sm" data-act="reqAt" data-m="120">+2 giờ</button></div></div>
+      <label class="f">Giờ dọn<input type="time" id="rq-time" value="${fT(now)}" required></label>
+      <label class="f">Ghi chú (không bắt buộc)<input id="rq-note" maxlength="120" placeholder="vd: thay khăn, đổ rác, khách ra ngoài lúc đó"></label>
+      <div class="err hidden" id="rq-err"></div></div>
+      <div class="modal-f"><button class="btn" type="button" data-act="close">Thôi</button><button class="btn primary" type="submit">Lưu yêu cầu</button></div></form>`);
+  }
   if (op === 'broken' || op === 'note'){
     modalState = { form:'hknote', op, hid, rid };
     return openModal(`<form data-form="hknote">${mHead((op === 'broken' ? 'Báo hỏng phòng ' : 'Ghi chú phòng ') + esc(r.name))}<div class="modal-b"><label class="f">${op === 'broken' ? 'Hỏng gì?' : 'Đồ cần bổ sung, đồ khách để quên…'}<textarea id="hn-text" maxlength="200" autofocus ${op === 'broken' ? 'required' : ''}>${op === 'note' ? esc(r.hkNote) : ''}</textarea></label>${op === 'broken' ? '<div class="note">Phòng sẽ chuyển sang Bảo trì. Muốn chặn đặt phòng trong lúc sửa, dùng “Khóa phòng” trên Lịch.</div>' : ''}</div>
       <div class="modal-f"><button class="btn" type="button" data-act="close">Thôi</button><button class="btn primary" type="submit">Lưu</button></div></form>`);
   }
   // Đổi ngay trên màn hình, máy chủ lưu phía sau. Nếu máy chủ báo lỗi thì tải lại dữ liệu thật.
-  if (op === 'clean') Object.assign(r, { hk:'sach', hkBy: me.id, hkDoneAt: now, hkStart: null, hkEnd: null });
+  if (op === 'clean') Object.assign(r, { hk:'sach', hkBy: me.id, hkDoneAt: now, hkStart: null, hkEnd: null, hkReq: null, hkReqNote: '' });
   else if (op === 'cleanOut'){ const inb = S.bookings.find(b => b.roomId === r.id && b.status === 'inhouse'); Object.assign(r, { hk:'sach', hkBy: me.id, hkDoneAt: now, hkStart: null, hkEnd: null, hkOut: inb ? inb.id : '' }); }
   else if (op === 'start') Object.assign(r, { hk:'dangdon', hkBy: me.id, hkStart: now, hkEnd: null, assignee: r.assignee || me.id });
   else if (op === 'done') Object.assign(r, { hk:'chokiem', hkEnd: now });
@@ -1767,7 +1780,7 @@ async function hkOp(op, hid, rid){
   else if (op === 'fail') Object.assign(r, { hk:'ban', hkStart: null, hkEnd: null });
   else if (op === 'fixed') Object.assign(r, { hk:'ban', hkNote: '' });
   else if (op === 'dirty') Object.assign(r, { hk:'ban', hkOut:'' });
-  else if (op === 'dnd') r.dnd = !r.dnd;
+  else if (op === 'unreq') Object.assign(r, { hkReq: null, hkReqNote: '' });
   render();
   call('hk', { houseId: hid, roomId: rid, op }, { optimistic: true });
 }
@@ -2034,6 +2047,7 @@ const A = {
   checkout: d => openCheckout(d.id),
   addPay: d => openPay(d.id),
   extend: d => openExtend(d.id),
+  reqAt: d => { $('#rq-time').value = fT(Date.now() + (+d.m) * MIN); },
   extQuick: d => { const b = S.bookings.find(x => x.id === modalState.id), h = H(b.houseId); const base = Math.max(b.co, b.status === 'checkedout' ? r10(Date.now()) : 0); const co = d.h === 'night' ? atTime(sod(base) + DAY, h.co) : base + (+d.h) * HOUR; $('#ex-co').value = toInput(co); extendRefresh(); },
   rangeOpen: () => { const box = $('#rp'); if (!box) return; const opening = box.classList.contains('hidden'); box.classList.toggle('hidden', !opening); if (opening) rpInit(); },
   rpCancel: () => { const box = $('#rp'); if (box) box.classList.add('hidden'); modalState.rp = null; },
@@ -2200,6 +2214,11 @@ const FORMS = {
   checkin: () => saveCheckin(),
   extend: () => saveExtend(),
   pay: () => { const amt = +$('#p-amt').value || 0, method = $('#p-method').value, b = S.bookings.find(x => x.id === modalState.id); if (amt <= 0) return; call('pay', { id: b.id, amt, method }, { apply: () => b.payments.push({ amt, method, at: Date.now(), by: me.name }) }); },
+  hkreq: () => {
+    const ms = modalState, r = RM(H(ms.hid), ms.rid), v = $('#rq-time').value; if (!v) return errBox('rq-err', 'Hãy chọn giờ dọn.');
+    const at = sod(Date.now()) + hmOf(v), note = $('#rq-note').value.trim();
+    call('hk', { houseId: ms.hid, roomId: ms.rid, op: 'req', at, note }, { apply: () => Object.assign(r, { hkReq: at, hkReqNote: note }) });
+  },
   hknote: () => { const ms = modalState; call('hk', { houseId: ms.hid, roomId: ms.rid, op: ms.op, note: $('#hn-text').value.trim() }); },
   house: () => saveHouse(),
   times: form => {
