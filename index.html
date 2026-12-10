@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
-<script src="config.js?v=202612100927"></script><title>Sổ Phòng</title></head><body>
+<script src="config.js?v=202612101024"></script><title>Sổ Phòng</title></head><body>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1394,20 +1394,26 @@ function openExtend(id){
     ${nextB ? `<div class="note">Khách tiếp theo ${nextB.kind === 'khoa' ? '(khóa phòng)' : esc(guestName(nextB))} nhận phòng ${esc(r.name)} lúc <b>${fDT(span(nextB)[0])}</b>. Chỉ gia hạn được đến trước giờ đó, hoặc chuyển khách sang phòng khác bằng “Sửa / đổi phòng”.</div>` : ''}
     <div class="f"><span>Thêm nhanh</span><div class="row"><button type="button" class="btn sm" data-act="extQuick" data-h="1">+1 giờ</button><button type="button" class="btn sm" data-act="extQuick" data-h="2">+2 giờ</button><button type="button" class="btn sm" data-act="extQuick" data-h="3">+3 giờ</button><button type="button" class="btn sm" data-act="extQuick" data-h="night">+1 đêm</button></div></div>
     <label class="f">Giờ trả mới<input type="datetime-local" id="ex-co" data-chg="exCo" value="${toInput(Math.max(b.co, b.status === 'checkedout' ? r10(Date.now()) : 0) + HOUR)}" required></label>
-    ${canPrice ? `<label class="f">Tiền phòng mới (tổng, tự nhập nếu thu thêm, app không tự đổi)<input type="number" id="ex-price" min="0" step="1000" data-inp="exPay" value="${b.price}"></label>` : ''}
-    ${can(h.id, 'tien') && can(h.id, 'tien', 'them') ? `<div class="grid2"><label class="f">Thu thêm ngay<input type="number" id="ex-amt" min="0" step="1000" data-inp="exAmt" value="0"></label><label class="f">Cách trả<select id="ex-method">${payOpts(b)}</select></label></div>
-      <div class="small muted" id="ex-paynote" style="margin:-4px 0 8px"></div>` : ''}
+    ${canPrice ? `<div class="grid2"><label class="f">Tiền thu thêm<input type="number" id="ex-extra" min="0" step="1000" data-inp="exPay" value="0" inputmode="numeric"></label>
+      ${can(h.id, 'tien', 'them') ? `<label class="f">Cách trả<select id="ex-method">${payOpts(b)}</select></label>` : ''}</div>
+      ${can(h.id, 'tien', 'them') ? `<label class="row small" style="margin:-4px 0 4px"><input type="checkbox" id="ex-later" data-chg="exPay"> Khách chưa trả, thu sau (khi trả phòng)</label>` : ''}
+      <div class="small muted" id="ex-paynote" style="margin:0 0 8px"></div>` : ''}
     <div id="ex-info"></div><div class="err hidden" id="ex-err"></div>
   </div><div class="modal-f"><button class="btn" type="button" data-act="close">Thôi</button><button class="btn primary" type="submit">Gia hạn</button></div></form>`);
   extendRefresh(); exPay();
 }
-// Ô "Thu thêm ngay" khi gia hạn: tự điền = tiền phòng mới − đã thu; nhân viên sửa tay thì giữ số đó.
-function exPay(fromPrice){
-  const a = $('#ex-amt'), note = $('#ex-paynote'); if (!a || !modalState) return;
-  const b = S.bookings.find(x => x.id === modalState.id), pr = $('#ex-price');
-  const price = pr ? (+pr.value || 0) : (b.price || 0), paid = paidOf(b), remain = Math.max(0, price - paid);
-  if (fromPrice !== false && !modalState.amtTouched) a.value = remain;
-  note.innerHTML = `Tiền phòng mới ${money(price)} − đã thu ${money(paid)} = còn <b>${money(remain)}</b>. Sửa ô tiền phòng mới ở trên thì số này tự tính lại. Khách chưa trả thì để 0.`;
+// Gia hạn: nhân viên chỉ nhập SỐ TIỀN THU THÊM (người dùng yêu cầu 10/12/2026, đỡ phải cộng tay).
+// App tự cộng vào tiền phòng; mặc định coi như khách trả ngay khoản đó, trừ khi tick "thu sau".
+function exVals(){
+  const b = S.bookings.find(x => x.id === modalState.id), ex = $('#ex-extra');
+  const extra = ex ? Math.max(0, Math.round(+ex.value || 0)) : 0, later = $('#ex-later') ? $('#ex-later').checked : true;
+  return { b, extra, price: ex ? (b.price || 0) + extra : null, amt: $('#ex-method') && !later ? extra : 0 };
+}
+function exPay(){
+  const note = $('#ex-paynote'); if (!note || !modalState) return;
+  const { b, extra, price, amt } = exVals(), owe = Math.max(0, (b.price || 0) - paidOf(b));
+  if (!extra){ note.innerHTML = 'Nhập số tiền khách trả thêm cho phần gia hạn, app tự cộng vào tiền phòng. Không thu thêm thì để 0.'; return; }
+  note.innerHTML = `Tiền phòng: ${money(b.price || 0)} + ${money(extra)} = <b>${money(price)}</b>. ` + (amt ? `Ghi nhận đã thu <b>${money(amt)}</b>.` : 'Chưa thu, sẽ hiện ở "Còn phải thu" khi trả phòng.') + (owe ? ` <span class="red">Khách còn nợ từ trước ${money(owe)}.</span>` : '');
 }
 function extendRefresh(){
   const b = S.bookings.find(x => x.id === modalState.id), h = H(b.houseId), r = RM(h, b.roomId);
@@ -1416,7 +1422,7 @@ function extendRefresh(){
   const cl = conflicts({ ...b, co, status: b.status === 'checkedout' ? 'inhouse' : b.status, aco: null });
   const np = priceFor(h, r, b.kind, b.aci || b.ci, co);
   let html = `<div class="note">${co >= b.co ? 'Thêm' : 'Rút ngắn'} <b>${dur(co - b.co)}</b> · trả lúc <b>${fDT(co)}</b>`;
-  if (can(h.id, 'tien')) html += `<br>Giá tham khảo theo bảng giá cho cả thời gian ở: ${money(np)}. Tiền phòng chỉ đổi khi bạn tự sửa ô bên trên.`;
+  if (can(h.id, 'tien')) html += `<br>Giá tham khảo theo bảng giá cho cả thời gian ở: ${money(np)}${np > (b.price || 0) ? ` (chênh <b>${money(np - (b.price || 0))}</b> so với tiền phòng hiện tại)` : ''}.`;
   html += '</div>';
   if (cl.length) html += `<div class="err">Trùng với ${cl[0].kind === 'khoa' ? 'khóa phòng' : esc(guestName(cl[0]))} nhận lúc ${fDT(span(cl[0])[0])}.</div>`;
   box.innerHTML = html;
@@ -1427,9 +1433,8 @@ function saveExtend(){
   if (!(co > (b.aci || b.ci))) return errBox('ex-err', 'Giờ trả phải sau giờ nhận phòng.');
   const cl = conflicts({ ...b, co, status: b.status === 'checkedout' ? 'inhouse' : b.status, aco: null });
   if (cl.length) return errBox('ex-err', `Không gia hạn được: trùng với ${cl[0].kind === 'khoa' ? 'khóa phòng' : esc(guestName(cl[0]))} lúc ${fDT(span(cl[0])[0])}. Hãy chọn giờ sớm hơn hoặc đổi phòng.`);
-  const price = $('#ex-price') ? (+$('#ex-price').value || 0) : null;
   if (b.status === 'checkedout' && co <= Date.now()) return errBox('ex-err', 'Giờ trả mới phải sau thời điểm hiện tại.');
-  const am = $('#ex-amt'), amt = am ? Math.max(0, Math.round(+am.value || 0)) : 0, method = $('#ex-method') ? $('#ex-method').value : 'Chuyển khoản';
+  const { price, amt } = exVals(), method = $('#ex-method') ? $('#ex-method').value : 'Chuyển khoản';
   call('extend', { id: b.id, co, price, amt, method }, { apply: () => { b.co = co; if (price !== null) b.price = price; if (amt > 0) b.payments.push({ amt, method, at: Date.now(), by: me.name, kind: 'ex' }); if (b.status === 'checkedout'){ Object.assign(b, { status: 'inhouse', aco: null, autoOut: false }); } } });
 }
 function openPay(id){
@@ -2156,6 +2161,7 @@ const CHG = {
     modalState.priceTouched = false; bookingRefresh();
   },
   exCo: () => extendRefresh(),
+  exPay: () => exPay(),
   ciAt: () => ciDiff(),
   coCalc: () => coCalc(),
   fTime: () => { modalState.priceTouched = modalState.bookingId ? modalState.priceTouched : false; bookingRefresh(); },
@@ -2173,8 +2179,7 @@ document.addEventListener('input', e => {
   if (el.dataset.inp === 'fDep') depInfo();
   if (el.dataset.inp === 'ciPay') ciPay(true);
   if (el.dataset.inp === 'ciAmt' && modalState) modalState.amtTouched = true;
-  if (el.dataset.inp === 'exPay') exPay(true);
-  if (el.dataset.inp === 'exAmt' && modalState) modalState.amtTouched = true;
+  if (el.dataset.inp === 'exPay') exPay();
   if (el.dataset.inp === 'coCalc') coCalc();
 });
 const FORMS = {
