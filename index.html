@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
-<script src="config.js?v=202612100920"></script><title>Sổ Phòng</title></head><body>
+<script src="config.js?v=202612100927"></script><title>Sổ Phòng</title></head><body>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -21,6 +21,7 @@
 :root{
   --bg:#F3F5F6; --surface:#FFFFFF; --surface-2:#EDF1F2; --line:#DCE3E5; --ink:#27373D; --muted:#6A7B80;
   --accent:#3A7F7B; --accent-ink:#FFFFFF; --accent-soft:#E0EFED; --brass:#9C7A3C;
+  --sub-bg:#CFD7DA; --sub-line:#B9C3C7; --sub-ink:#27373D; --sub-mark:#9C7A3C; /* dải loại phòng trên Lịch: xám nhạt */
   --st-booked:#3F6DB5; --st-booked-bg:#CCDBF2; --st-in:#3B8A5C; --st-in-bg:#C8E6D3;
   --st-out:#7D8A8F; --st-out-bg:#DCE2E4; --st-late:#B9463F; --st-late-bg:#F2CCC8;
   --st-noshow:#AA6D2F; --st-noshow-bg:#EFD9BF; --st-block:#66737A; --st-block-bg:#D3D9DC;
@@ -33,7 +34,7 @@
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
     --bg:#1D2629; --surface:#242F33; --surface-2:#2B373B; --line:#38464B; --ink:#D3DCDE; --muted:#93A2A6;
-    --accent:#7AB3AE; --accent-ink:#152422; --accent-soft:#2C403F; --brass:#CDAE73;
+    --accent:#7AB3AE; --accent-ink:#152422; --accent-soft:#2C403F; --brass:#CDAE73; --sub-bg:#46555A; --sub-line:#56666B; --sub-ink:#F1F4F5; --sub-mark:#E9CF94;
     --st-booked:#9DB8E6; --st-booked-bg:#3D5A88; --st-in:#97D0AC; --st-in-bg:#3B6A50;
     --st-out:#AEB8BB; --st-out-bg:#46535A; --st-late:#F0A49D; --st-late-bg:#844A47;
     --st-noshow:#E6BD8E; --st-noshow-bg:#735A38; --st-block:#B4BEC1; --st-block-bg:#4A565B;
@@ -44,7 +45,7 @@
 }
 :root[data-theme="dark"]{
   --bg:#1D2629; --surface:#242F33; --surface-2:#2B373B; --line:#38464B; --ink:#D3DCDE; --muted:#93A2A6;
-  --accent:#7AB3AE; --accent-ink:#152422; --accent-soft:#2C403F; --brass:#CDAE73;
+  --accent:#7AB3AE; --accent-ink:#152422; --accent-soft:#2C403F; --brass:#CDAE73; --sub-bg:#46555A; --sub-line:#56666B; --sub-ink:#F1F4F5; --sub-mark:#E9CF94;
   --st-booked:#9DB8E6; --st-booked-bg:#3D5A88; --st-in:#97D0AC; --st-in-bg:#3B6A50;
   --st-out:#AEB8BB; --st-out-bg:#46535A; --st-late:#F0A49D; --st-late-bg:#844A47;
   --st-noshow:#E6BD8E; --st-noshow-bg:#735A38; --st-block:#B4BEC1; --st-block-bg:#4A565B;
@@ -175,9 +176,9 @@ label.f > input,label.f > select,label.f > textarea{color:var(--ink);font-size:1
 .cal-grouprow{border-top:1px solid var(--line);background:var(--surface-2)}
 .cal-row{display:flex;height:var(--rowh);border-top:1px solid var(--line)}
 /* Dòng loại phòng (Ban công, Cửa sổ…) trên Lịch: dải màu đậm, chữ sáng, để không lẫn với các dòng phòng (người dùng yêu cầu 10/12/2026). */
-.cal-subrow{display:flex;align-items:center;height:34px;border-top:2px solid #0B1214;background:#0B1214}
-.cal-sub,.list-sub{position:sticky;left:0;padding:0 12px;font-size:15px;font-weight:800;color:#FFC83D;background:#0B1214;text-transform:uppercase;letter-spacing:.06em;white-space:nowrap}
-.cal-sub::before,.list-sub::before{content:"▸ ";color:#FFC83D}
+.cal-subrow{display:flex;align-items:center;height:34px;border-top:1px solid var(--sub-line);background:var(--sub-bg)}
+.cal-sub,.list-sub{position:sticky;left:0;padding:0 12px;font-size:15px;font-weight:800;color:var(--sub-ink);background:var(--sub-bg);text-transform:uppercase;letter-spacing:.06em;white-space:nowrap}
+.cal-sub::before,.list-sub::before{content:"▸ ";color:var(--sub-mark)}
 .list-sub{display:block;padding:7px 12px;margin-top:10px;border-radius:8px}
 .list-sub:first-child{border-top:0;padding-top:0}
 .cal-name{position:sticky;left:0;z-index:5;flex:0 0 var(--namew);display:flex;align-items:center;gap:7px;padding:0 8px;background:var(--surface);border-right:1px solid var(--line);min-width:0}
