@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
-<script src="config.js?v=202612101120"></script><title>Sổ Phòng</title></head><body>
+<script src="config.js?v=202612111541"></script><title>Sổ Phòng</title></head><body>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1212,6 +1212,9 @@ function saveBooking(){
   }
   if (clash.length) return errBox('f-err', 'Không đặt được vì trùng lịch:<br>' + clash.join('<br>'));
   const v = id => { const e = $('#' + id); return e ? e.value : null; };
+  // Đơn mới chưa có tên khách: nhắc một lần, bấm Lưu lần nữa mới lưu thành "Khách lẻ".
+  const nm = $('#f-name');
+  if (!b && nm && !nm.disabled && !nm.value.trim() && !ms.noNameOk){ ms.noNameOk = true; nm.focus(); return errBox('f-err', 'Chưa có <b>tên khách</b>. Nhập tên rồi bấm lưu, hoặc bấm lưu lần nữa để lưu là "Khách lẻ".'); }
   const pl = { id: b ? b.id : '', houseId: h.id, rooms, kind, ci, co, aci: f.aci, aco: f.aco, adults: +v('f-adults') || 1, children: +v('f-children') || 0,
     source: (document.querySelector('input[name="f-source"]:checked') || {}).value || 'Trực tiếp', otaCode: (v('f-ota') || '').trim(), note: (v('f-note') || '').trim() };
   if ($('#f-name') && !$('#f-name').disabled){ pl.guestName = v('f-name').trim(); pl.guestPhone = v('f-phone').trim(); }
