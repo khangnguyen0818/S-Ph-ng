@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
-<script src="config.js?v=202612111541"></script><title>Sổ Phòng</title></head><body>
+<script src="config.js?v=202612111601"></script><title>Sổ Phòng</title></head><body>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -785,7 +785,7 @@ function vCalList(hs){
 }
 
 /* ====== DỌN PHÒNG ====== */
-const HKG = { 1:'Gấp — có khách nhận phòng hôm nay', 2:'Cần dọn — khách đã trả phòng', 3:'Sắp trả phòng (trong 2 giờ)', 4:'Khách yêu cầu dọn', 5:'Chờ kiểm tra', 6:'Bảo trì', 7:'Sạch, sẵn sàng', 8:'Khách đang ở (không cần dọn)' };
+const HKG = { 1:'Gấp — có khách nhận phòng hôm nay', 2:'Cần dọn — khách đã trả phòng', 3:'Sắp trả phòng', 4:'Khách yêu cầu dọn', 5:'Chờ kiểm tra', 6:'Bảo trì', 7:'Sạch, sẵn sàng', 8:'Khách đang ở' };
 function hkItems(hs){
   const now = Date.now(), T = sod(now), E = T + DAY, items = [];
   for (const h of hs) for (const r of h.rooms){
@@ -840,6 +840,8 @@ function vHK(){
     }
     if (canDo && r.hk !== 'baotri') btn.push(`<button class="btn sm" data-act="hk" data-op="broken" data-h="${hid}" data-r="${r.id}">Báo hỏng</button>`);
     if (canDo) btn.push(`<button class="btn sm ghost" data-act="hk" data-op="note" data-h="${hid}" data-r="${r.id}">Ghi chú</button>`);
+    // Lễ tân: khách đi trước giờ trả -> mở form Trả phòng (giờ thực tế = bây giờ, thu tiền nếu còn). Trả xong phòng chuyển Bẩn, lên nhóm "Cần dọn" cho buồng phòng.
+    if (inb && !outDone && can(hid, 'datphong', 'sua') && now < inb.co) btn.push(`<button class="btn sm" data-act="checkout" data-id="${inb.id}">🚪 Khách trả sớm</button>`);
     if (inb && !outDone && (canDo || can(hid, 'datphong', 'sua'))) btn.push(r.hkReq
       ? `<button class="btn sm ghost" data-act="hk" data-op="unreq" data-h="${hid}" data-r="${r.id}">Hủy yêu cầu dọn</button>`
       : `<button class="btn sm" data-act="hk" data-op="req" data-h="${hid}" data-r="${r.id}">🧹 Khách yêu cầu dọn</button>`);
@@ -859,7 +861,7 @@ function vHK(){
       <button class="btn ${ui.hkMine ? 'on' : ''}" data-act="hkMine">Phòng của tôi</button></div>
     ${groups.map(g => {
       const collapsed = g.c === 7 && !ui.hkShowClean;
-      return `<div class="hk-group-title${g.c === 1 ? ' urgent' : ''}">${g.c <= 2 ? `<span class="prio p${g.c}">${g.c}</span>` : ''}${g.c === 3 ? `Sắp trả phòng (trong ${S.settings.prepH} giờ)` : HKG[g.c]}<span class="count">${g.list.length}</span>${g.c === 7 ? `<button class="btn sm ghost" data-act="hkClean">${collapsed ? 'Hiện' : 'Thu gọn'}</button>` : ''}</div>${collapsed ? '' : `<div class="hk-grid">${g.list.map(card).join('')}</div>`}`;
+      return `<div class="hk-group-title${g.c === 1 ? ' urgent' : ''}">${g.c <= 2 ? `<span class="prio p${g.c}">${g.c}</span>` : ''}${HKG[g.c]}<span class="count">${g.list.length}</span>${g.c === 7 ? `<button class="btn sm ghost" data-act="hkClean">${collapsed ? 'Hiện' : 'Thu gọn'}</button>` : ''}</div>${collapsed ? '' : `<div class="hk-grid">${g.list.map(card).join('')}</div>`}`;
     }).join('') || '<div class="empty">Không có phòng nào được giao cho bạn.</div>'}`;
 }
 
