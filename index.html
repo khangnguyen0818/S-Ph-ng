@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
-<script src="config.js?v=202612111601"></script><title>Sổ Phòng</title></head><body>
+<script src="config.js?v=202612111611"></script><title>Sổ Phòng</title></head><body>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -826,7 +826,8 @@ function vHK(){
     else if (inb){ const od = now > inb.co; lines.push(`<div class="hk-line"><span class="k">Khách đang ở · trả lúc</span><span class="v ${od ? 'red' : ''}">${fDT(inb.co)}</span>${od ? `<span class="late-text">quá ${dur(now - inb.co)}</span>` : it.cat === 3 ? `<span class="countdown">còn ${dur(inb.co - now)}</span>` : ''}</div>`); }
     else if (lastOut && lastOut.aco > T - 12*HOUR) lines.push(`<div class="hk-line"><span class="k">Khách đã trả phòng lúc</span><span class="v">${fDT(lastOut.aco)}</span><span class="muted small">(${dur(now - lastOut.aco)} trước)</span></div>`);
     if (next) lines.push(`<div class="hk-line"><span class="k">Khách mới nhận phòng</span><span class="v">${fDT(next.ci)}</span>${it.arrToday ? `<span class="countdown ${red ? 'red' : ''}">${next.ci > now ? 'còn ' + dur(next.ci - now) : 'đã tới giờ'}</span>` : ''}${can(hid, 'khach') ? `<span class="muted small">${esc(next.guest.name)}</span>` : ''}</div>`);
-    if (!outDone && r.hk === 'sach' && r.hkBy && r.hkDoneAt > now - 12*HOUR) lines.push(`<div class="hk-line"><span class="k">Dọn xong lúc</span><span class="v">${fDT(r.hkDoneAt)}</span><span class="muted small">bởi ${esc(uname(r.hkBy))}</span></div>`);
+    // Phòng có khách đang ở: không hiện "Dọn xong lúc" (người dùng 11/12/2026: khách đang ở thì mặc định phòng đã dọn).
+    if (!inb && r.hk === 'sach' && r.hkBy && r.hkDoneAt > now - 12*HOUR) lines.push(`<div class="hk-line"><span class="k">Dọn xong lúc</span><span class="v">${fDT(r.hkDoneAt)}</span><span class="muted small">bởi ${esc(uname(r.hkBy))}</span></div>`);
     if (inb && !outDone && r.hkReq) lines.push(`<div class="hk-line"><span class="k">Khách yêu cầu dọn lúc</span><span class="v">${fDT(r.hkReq)}</span>${r.hkReq > now ? `<span class="countdown">còn ${dur(r.hkReq - now)}</span>` : `<span class="countdown red">đã tới giờ</span>`}${r.hkReqNote ? `<span class="muted small">${esc(r.hkReqNote)}</span>` : ''}</div>`);
     if (r.hkNote) lines.push(`<div class="hk-line"><span class="k">Ghi chú:</span><span>${esc(r.hkNote)}</span></div>`);
     const btn = [];
