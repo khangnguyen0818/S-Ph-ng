@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
-<script src="config.js?v=202612111611"></script><title>Sổ Phòng</title></head><body>
+<script src="config.js?v=202612120817"></script><title>Sổ Phòng</title></head><body>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -194,6 +194,14 @@ label.f > input,label.f > select,label.f > textarea{color:var(--ink);font-size:1
 .bar{position:absolute;top:6px;height:calc(var(--rowh) - 12px);border-radius:6px;padding:0 7px;display:flex;align-items:center;font-size:12px;font-weight:600;overflow:hidden;cursor:pointer;z-index:2;user-select:none;-webkit-user-select:none;color:var(--on-st)}
 .bar .bar-t{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}
 .bar .bar-t small{color:inherit;font-weight:400;opacity:.88}
+.bar.narrow{padding:2px 1px;flex-direction:column;align-items:center;justify-content:center;border-radius:4px}
+.bar.narrow.two{justify-content:center;gap:1px}
+.bar.narrow .nw{display:block;max-width:100%;font-size:9px;line-height:1.05;font-weight:700;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:clip;text-align:center}
+.calfull .bar.narrow{padding:3px 1px}
+.calfull .bar.narrow .nw{font-size:10px}
+/* Lịch 1 ngày: khoảng trống giữa 2 khách của cùng phòng */
+.gap{position:absolute;top:50%;transform:translateY(-50%);height:20px;display:flex;align-items:center;justify-content:center;border:1px dashed color-mix(in srgb,var(--accent) 60%,transparent);border-radius:5px;background:color-mix(in srgb,var(--accent-soft) 70%,transparent);color:var(--accent);font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;pointer-events:none;z-index:1}
+.gap.short{border-color:var(--st-late);color:var(--st-late);background:color-mix(in srgb,var(--st-late) 12%,transparent)}
 .bar:hover{box-shadow:var(--shadow);filter:brightness(1.06)}
 .bar.st-booked{background:var(--st-booked)}
 .bar.st-in{background:var(--st-in)}
@@ -584,7 +592,7 @@ function render(){
   document.documentElement.classList.toggle('noscroll', ui.view === 'cal' && !!ui.calFull);
   const sc2 = $('.cal-scroll');
   if (sc2){
-    if (ui.scrollNow){ const x = (Date.now() - calStartNow()) / HOUR * (dayWidth(ui.calDays) / 24) - (ui.calFull ? Math.min(90, dayWidth() * 0.6) : 140); sc2.scrollLeft = Math.max(0, x); sc2.scrollTop = 0; ui.scrollNow = false; }
+    if (ui.scrollNow){ const x = (Date.now() - calStartNow()) / HOUR * (dayWidth(calDaysNow()) / 24) - (ui.calFull ? (ui.fullDay ? dayWidth() / 24 : Math.min(90, dayWidth() * 0.6)) : 140); sc2.scrollLeft = Math.max(0, x); sc2.scrollTop = 0; ui.scrollNow = false; }
     else { sc2.scrollLeft = ui.calSL || 0; sc2.scrollTop = ui.calST || 0; }
   }
   saveUI();
@@ -680,12 +688,15 @@ const isPhone = () => window.innerWidth < 720;
  * Kéo ngang để xem các ngày khác, kéo dọc để xem các phòng. Nút − / + đổi độ to của ô.
  */
 const FULL_DAYS = 35, FULL_ZOOM = [90, 130, 180], FULL_ROWH = 60;
-const fullStart = () => ui.fullStart || (sod(Date.now()) - 7*DAY);
+// Toàn màn hình kiểu 1 ngày (ui.fullDay): số px cho 1 giờ ở từng mức phóng (người dùng yêu cầu 12/12/2026).
+const FULL_HOUR = [34, 52, 80];
+const fullStart = () => ui.fullDay ? (ui.fullDayStart || sod(Date.now())) : (ui.fullStart || (sod(Date.now()) - 7*DAY));
 const calStartNow = () => ui.calFull ? fullStart() : ui.calStart;
-const calDaysNow = () => ui.calFull ? FULL_DAYS : ui.calDays;
+const calDaysNow = () => ui.calFull ? (ui.fullDay ? 1 : FULL_DAYS) : ui.calDays;
 function dayWidth(days){
   if (!ui.calFull) return DAYW[days] || 132;
-  return FULL_ZOOM[ui.calZoom === undefined ? 1 : ui.calZoom] || 130;
+  const z = ui.calZoom === undefined ? 1 : ui.calZoom;
+  return ui.fullDay ? 24 * (FULL_HOUR[z] || 52) : (FULL_ZOOM[z] || 130);
 }
 function vCal(){
   const hs = housesWith('lich'); if (!hs.length) return vNone();
@@ -697,7 +708,8 @@ function vCal(){
   const floors = [...new Set(hs.flatMap(h => h.rooms.map(r => r.floor)))].sort((a, b) => a - b);
   const rangeLbl = days === 1 ? `${WD[new Date(start).getDay()]} ${fDY(start)}` : `${fD(start)} – ${fDY(end - DAY)}`;
   const tools = ui.calFull ? `<div class="cal-tools">
-    <div class="seg"><button data-act="fullMove" data-d="-1" aria-label="Lùi 2 tuần">‹</button><button data-act="fullToday">Hôm nay</button><button data-act="fullMove" data-d="1" aria-label="Tới 2 tuần">›</button></div>
+    <div class="seg"><button data-act="fullDay" data-v="1" class="${ui.fullDay ? 'on' : ''}">1 ngày</button><button data-act="fullDay" data-v="0" class="${ui.fullDay ? '' : 'on'}">Nhiều ngày</button></div>
+    <div class="seg"><button data-act="fullMove" data-d="-1" aria-label="${ui.fullDay ? 'Hôm trước' : 'Lùi 2 tuần'}">‹</button><button data-act="fullToday">${ui.fullDay ? (start === sod(Date.now()) ? 'Hôm nay' : WD[new Date(start).getDay()] + ' ' + fD(start)) : 'Hôm nay'}</button><button data-act="fullMove" data-d="1" aria-label="${ui.fullDay ? 'Hôm sau' : 'Tới 2 tuần'}">›</button></div>
     <div class="seg"><button data-act="fullZoom" data-d="-1" aria-label="Thu nhỏ" ${(ui.calZoom ?? 1) <= 0 ? 'disabled' : ''}>−</button><button data-act="fullZoom" data-d="1" aria-label="Phóng to" ${(ui.calZoom ?? 1) >= FULL_ZOOM.length - 1 ? 'disabled' : ''}>+</button></div>
     <span class="grow"></span>
     ${canAdd ? '<button class="btn primary sm" data-act="newBk" aria-label="Đặt phòng">+ Đặt</button>' : ''}
@@ -743,11 +755,30 @@ function vCal(){
         const qc = q ? (can(b.houseId, 'khach') && hay.includes(q) ? ' hit' : ' dim') : '';
         const draggable = dragOK && (b.status === 'booked' || b.status === 'inhouse' || b.status === 'block');
         const title = `${nm} · ${stName(b)} · ${fT(b.aci || b.ci)} ${fD(b.aci || b.ci)} → ${fT(b.status === 'checkedout' ? b.aco : b.co)} ${fD(b.status === 'checkedout' ? b.aco : b.co)}`;
+        // Thanh quá hẹp (thường là đơn theo giờ ở lịch nhiều ngày): nới thanh rộng ra tới 48px (không đè lên lượt kế tiếp của phòng)
+        // để ghi tên gọi của khách NGAY TRONG thanh, chữ nhỏ (người dùng yêu cầu 12/12/2026: không ghi tách ra ngoài).
+        if (w < 64 && b.kind !== 'khoa'){
+          const nx = S.bookings.filter(o => o.roomId === r.id && o.id !== b.id && isActive(o) && span(o)[0] >= e).map(o => span(o)[0]).sort((x, y) => x - y)[0];
+          const room = nx ? (nx - start) / HOUR * pph - left - 2 : 1e9, wn = Math.max(w, Math.min(48, room));
+          // Tên nhiều chữ: lấy 2 chữ cuối, chữ áp chót sát cạnh trên, chữ cuối sát cạnh dưới; tên 1 chữ thì nằm giữa (người dùng yêu cầu 12/12/2026).
+          const ws = guestName(b).trim().split(/\s+/).slice(-2);
+          return `<div class="bar narrow ${ws.length > 1 ? 'two' : ''} ${stCls(b)}${qc}" data-act="openBk" data-id="${b.id}" ${draggable ? 'data-drag="1"' : ''} style="left:${left}px;width:${wn}px" title="${esc(title)}">${ws.map(x => `<span class="nw">${esc(x)}</span>`).join('')}</div>`;
+        }
         return `<div class="bar ${stCls(b)}${qc}" data-act="openBk" data-id="${b.id}" ${draggable ? 'data-drag="1"' : ''} style="left:${left}px;width:${w}px" title="${esc(title)}">${b.kind === 'khoa' ? '' : srcBadge(b.source, 'sm')}<span class="bar-t">${esc(nm)}${tt}</span>${draggable ? '<i class="bar-grip"></i>' : ''}</div>`;
       }).join('');
+      // Lịch 1 ngày: ghi "trống …" giữa 2 lượt liền nhau của cùng phòng, để xếp khách theo giờ. Dưới 1 giờ tô đỏ (khó kịp dọn).
+      let gaps = '';
+      if (days === 1){
+        const sp = S.bookings.filter(b => b.roomId === r.id && isActive(b)).map(span).filter(([s, e]) => e > start - DAY && s < end + DAY).sort((a, b) => a[0] - b[0]);
+        for (let i = 1; i < sp.length; i++){
+          const a = sp[i - 1][1], z = sp[i][0]; if (z - a < MIN || z <= start || a >= end) continue;
+          const l = Math.max(0, (a - start) / HOUR * pph), rr = Math.min(W, (z - start) / HOUR * pph); if (rr - l < 18) continue;
+          gaps += `<div class="gap${z - a < HOUR ? ' short' : ''}" style="left:${l + 2}px;width:${rr - l - 4}px" title="Trống ${dur(z - a)}: ${fT(a)} → ${fT(z)}">${rr - l > 70 ? 'trống ' : ''}${dur(z - a)}</div>`;
+        }
+      }
       const t = typeOf(h, r);
       const canNew = can(h.id, 'datphong', 'them');
-      rows += `<div class="cal-row"><div class="cal-name${canNew ? ' can-new' : ''}" ${canNew ? `data-act="newBk" data-house="${h.id}" data-room="${r.id}" title="Bấm để đặt phòng ${esc(r.name)}"` : ''}><span class="dot hk-${r.hk}" title="${HK[r.hk]}"></span><div style="min-width:0"><b>${esc(r.name)}${canNew ? '<i class="plus">+</i>' : ''}</b><small>${esc(t ? t.name : '')} · T${r.floor}</small></div></div><div class="track" data-act="calNew" data-house="${h.id}" data-room="${r.id}" style="width:${W}px;${bg}">${bars}</div></div>`;
+      rows += `<div class="cal-row"><div class="cal-name${canNew ? ' can-new' : ''}" ${canNew ? `data-act="newBk" data-house="${h.id}" data-room="${r.id}" title="Bấm để đặt phòng ${esc(r.name)}"` : ''}><span class="dot hk-${r.hk}" title="${HK[r.hk]}"></span><div style="min-width:0"><b>${esc(r.name)}${canNew ? '<i class="plus">+</i>' : ''}</b><small>${esc(t ? t.name : '')} · T${r.floor}</small></div></div><div class="track" data-act="calNew" data-house="${h.id}" data-room="${r.id}" style="width:${W}px;${bg}">${gaps}${bars}</div></div>`;
     }
   }
   const todayCol = days > 1 && T >= start && T < end ? `<div class="today-col" style="left:${NAMEW + (T - start) / HOUR * pph}px;width:${dayW}px"></div>` : '';
@@ -841,8 +872,6 @@ function vHK(){
     }
     if (canDo && r.hk !== 'baotri') btn.push(`<button class="btn sm" data-act="hk" data-op="broken" data-h="${hid}" data-r="${r.id}">Báo hỏng</button>`);
     if (canDo) btn.push(`<button class="btn sm ghost" data-act="hk" data-op="note" data-h="${hid}" data-r="${r.id}">Ghi chú</button>`);
-    // Lễ tân: khách đi trước giờ trả -> mở form Trả phòng (giờ thực tế = bây giờ, thu tiền nếu còn). Trả xong phòng chuyển Bẩn, lên nhóm "Cần dọn" cho buồng phòng.
-    if (inb && !outDone && can(hid, 'datphong', 'sua') && now < inb.co) btn.push(`<button class="btn sm" data-act="checkout" data-id="${inb.id}">🚪 Khách trả sớm</button>`);
     if (inb && !outDone && (canDo || can(hid, 'datphong', 'sua'))) btn.push(r.hkReq
       ? `<button class="btn sm ghost" data-act="hk" data-op="unreq" data-h="${hid}" data-r="${r.id}">Hủy yêu cầu dọn</button>`
       : `<button class="btn sm" data-act="hk" data-op="req" data-h="${hid}" data-r="${r.id}">🧹 Khách yêu cầu dọn</button>`);
@@ -1948,7 +1977,7 @@ document.addEventListener('pointerup', e => {
   if (!d.moved) return;
   suppressUntil = Date.now() + 350;
   const b = d.b, h = H(b.houseId), pph = dayWidth(ui.calDays) / 24, dx = e.clientX - d.x0;
-  const raw = dx / pph * HOUR, step = !ui.calFull && ui.calDays === 1 ? 30*MIN : DAY, shift = Math.round(raw / step) * step;
+  const raw = dx / pph * HOUR, step = calDaysNow() === 1 ? 30*MIN : DAY, shift = Math.round(raw / step) * step;
   const cand = { ...b };
   if (d.mode === 'move'){
     const under = document.elementFromPoint(e.clientX, e.clientY), track = under && under.closest('.track');
@@ -1973,14 +2002,14 @@ const A = {
   // lịch
   calMove: d => { ui.calStart += (+d.d) * ui.calDays * DAY; ui.calSL = 0; render(); },
   calToday: () => { ui.calStart = sod(Date.now()) - (ui.calDays > 1 ? DAY : 0); ui.scrollNow = true; render(); },
-  calDays: d => { ui.calDays = +d.d; ui.calStart = sod(Date.now()) - (ui.calDays > 1 ? DAY : 0); ui.scrollNow = true; render(); },
+  calDays: d => { ui.calDays = +d.d; ui.fullDay = ui.calDays === 1; ui.calStart = sod(Date.now()) - (ui.calDays > 1 ? DAY : 0); ui.scrollNow = true; render(); },
   calMode: d => { ui.calMode = d.m; ui.scrollNow = true; render(); },
   listMove: d => { ui.listDay = sod(ui.listDay + (+d.d) * DAY + 2*HOUR); render(); },
   listToday: () => { ui.listDay = sod(Date.now()); render(); },
   calNew: (d, el, e) => {
     if (!can(d.house, 'datphong', 'them')) return;
     const pph = dayWidth(ui.calDays) / 24, x = e.clientX - el.getBoundingClientRect().left;
-    const oneDay = !ui.calFull && ui.calDays === 1;
+    const oneDay = calDaysNow() === 1;
     let t = calStartNow() + x / pph * HOUR;
     if (oneDay) t = Math.floor(t / (30*MIN)) * 30*MIN; else t = sod(t);
     openBookingForm({ houseId: d.house, roomId: d.room, ci: oneDay ? null : t });
@@ -2096,9 +2125,11 @@ const A = {
   delBk: d => delBk(d.id),
   // dọn phòng
   hk: d => hkOp(d.op, d.h, d.r),
-  calFull: () => { ui.calFull = !ui.calFull; ui.fullStart = 0; ui.scrollNow = true; render(); },
-  fullToday: () => { ui.fullStart = 0; ui.scrollNow = true; render(); },
+  calFull: () => { ui.calFull = !ui.calFull; ui.fullStart = 0; if (ui.calFull){ ui.fullDay = ui.calDays === 1; ui.fullDayStart = ui.calDays === 1 ? ui.calStart : 0; } ui.scrollNow = true; render(); },
+  fullDay: d => { ui.fullDay = d.v === '1'; ui.fullStart = 0; ui.fullDayStart = 0; ui.calDays = ui.fullDay ? 1 : 7; ui.calStart = sod(Date.now()) - (ui.fullDay ? 0 : DAY); ui.scrollNow = true; render(); },
+  fullToday: () => { ui.fullStart = 0; ui.fullDayStart = 0; ui.scrollNow = true; render(); },
   fullMove: d => {
+    if (ui.fullDay){ ui.fullDayStart = fullStart() + (+d.d) * DAY; ui.scrollNow = false; ui.calSL = $('.cal-scroll') ? $('.cal-scroll').scrollLeft : 0; render(); return; }
     const sc = $('.cal-scroll'), sl = sc ? sc.scrollLeft : 0, shift = (+d.d) * 14;
     ui.fullStart = fullStart() + shift * DAY; render();
     const sc2 = $('.cal-scroll'); if (sc2) sc2.scrollLeft = Math.max(0, sl - shift * dayWidth());
