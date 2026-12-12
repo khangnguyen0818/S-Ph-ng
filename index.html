@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
-<script src="config.js?v=202612121020"></script><title>Sổ Phòng</title></head><body>
+<script src="config.js?v=202612121029"></script><title>Sổ Phòng</title></head><body>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -189,8 +189,10 @@ label.f > input,label.f > select,label.f > textarea{color:var(--ink);font-size:1
 .dot{width:9px;height:9px;border-radius:50%;flex:0 0 auto;background:currentColor}
 .track{position:relative;flex:0 0 auto;cursor:cell}
 .today-col{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--accent) 8%,transparent);pointer-events:none;z-index:0}
+.calfull .full-x{min-height:40px;min-width:44px;padding:0 10px;font-size:22px;line-height:1;font-weight:700}
 .re-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 12px;margin:0 0 8px;border:1px solid var(--st-noshow);border-radius:10px;background:color-mix(in srgb,var(--st-noshow) 12%,var(--surface));font-size:13px}
-.calfull .re-bar{margin:0;border-radius:0;border-width:0 0 1px;padding:6px 8px}
+.calfull .calfull .full-x{min-height:40px;min-width:44px;padding:0 10px;font-size:22px;line-height:1;font-weight:700}
+.re-bar{margin:0;border-radius:0;border-width:0 0 1px;padding:6px 8px}
 .re-bar .red{color:var(--st-late);font-weight:700} .re-bar .okc{color:var(--st-in);font-weight:700} .re-bar .grow{flex:1}
 .bar.re-moved{outline:2px dashed var(--ink);outline-offset:1px}
 .bar.re-clash{box-shadow:0 0 0 2px var(--st-late),0 0 0 4px color-mix(in srgb,var(--st-late) 30%,transparent)}
@@ -206,13 +208,10 @@ label.f > input,label.f > select,label.f > textarea{color:var(--ink);font-size:1
 .bar{position:absolute;top:6px;height:calc(var(--rowh) - 12px);border-radius:6px;padding:0 7px;display:flex;align-items:center;font-size:12px;font-weight:600;overflow:hidden;cursor:pointer;z-index:2;user-select:none;-webkit-user-select:none;color:var(--on-st)}
 .bar .bar-t{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}
 .bar .bar-t small{color:inherit;font-weight:400;opacity:.88}
-.bar.narrow{padding:2px 1px;flex-direction:column;align-items:center;justify-content:center;border-radius:4px}
+.bar.narrow{padding:2px 0;flex-direction:column;align-items:center;justify-content:center;border-radius:4px}
 .bar.narrow.two{justify-content:center;gap:1px}
 .bar.narrow .nw{display:block;max-width:100%;font-size:9px;line-height:1.05;font-weight:700;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:clip;text-align:center}
-.bar.narrow.vert{padding:1px 0;border-radius:3px;top:3px;height:calc(var(--rowh) - 6px)}
-.bar.narrow .nv{writing-mode:vertical-rl;transform:rotate(180deg);font-size:9px;line-height:1;font-weight:700;white-space:nowrap;overflow:hidden;max-height:100%;letter-spacing:-.01em}
-.calfull .bar.narrow{padding:3px 1px}
-.calfull .bar.narrow .nw{font-size:10px}
+.calfull .bar.narrow{padding:3px 0}
 /* Lịch 1 ngày: khoảng trống giữa 2 khách của cùng phòng */
 .gap{position:absolute;top:50%;transform:translateY(-50%);height:20px;display:flex;align-items:center;justify-content:center;border:1px dashed color-mix(in srgb,var(--accent) 60%,transparent);border-radius:5px;background:color-mix(in srgb,var(--accent-soft) 70%,transparent);color:var(--accent);font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;pointer-events:none;z-index:1}
 .gap.short{border-color:var(--st-late);color:var(--st-late);background:color-mix(in srgb,var(--st-late) 12%,transparent)}
@@ -271,7 +270,8 @@ label.f > input,label.f > select,label.f > textarea{color:var(--ink);font-size:1
   padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
 .calfull .cal-tools{flex:0 0 auto;margin:0;padding:6px 8px;gap:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--line);background:var(--surface)}
 .calfull .cal-tools .range{min-width:0;white-space:nowrap;font-size:13px}
-.calfull .seg button{padding:5px 8px;min-height:32px}
+.calfull .seg button{padding:5px 8px;min-height:32px;white-space:nowrap}
+.calfull .cal-tools .btn,.calfull .cal-tools .seg{white-space:nowrap;flex:0 0 auto}
 .calfull .cal-scroll{flex:1 1 auto;max-height:none;border:0;border-radius:0}
 .calfull .cal-name{padding:0 6px;gap:6px}
 .calfull .cal-name b{font-size:17px}
@@ -757,13 +757,12 @@ function vCal(){
   const floors = [...new Set(hs.flatMap(h => h.rooms.map(r => r.floor)))].sort((a, b) => a - b);
   const rangeLbl = days === 1 ? `${WD[new Date(start).getDay()]} ${fDY(start)}` : `${fD(start)} – ${fDY(end - DAY)}`;
   const tools = ui.calFull ? `<div class="cal-tools">
+    <button class="btn full-x" data-act="calFull" aria-label="Thoát toàn màn hình" title="Thoát toàn màn hình">✕</button>
     <div class="seg"><button data-act="fullDay" data-v="1" class="${ui.fullDay ? 'on' : ''}">1 ngày</button><button data-act="fullDay" data-v="0" class="${ui.fullDay ? '' : 'on'}">Nhiều ngày</button></div>
     <div class="seg"><button data-act="fullMove" data-d="-1" aria-label="${ui.fullDay ? 'Hôm trước' : 'Lùi 2 tuần'}">‹</button><button data-act="fullToday">${ui.fullDay ? (start === sod(Date.now()) ? 'Hôm nay' : WD[new Date(start).getDay()] + ' ' + fD(start)) : 'Hôm nay'}</button><button data-act="fullMove" data-d="1" aria-label="${ui.fullDay ? 'Hôm sau' : 'Tới 2 tuần'}">›</button></div>
     <div class="seg"><button data-act="fullZoom" data-d="-1" aria-label="Thu nhỏ" ${(ui.calZoom ?? 1) <= 0 ? 'disabled' : ''}>−</button><button data-act="fullZoom" data-d="1" aria-label="Phóng to" ${(ui.calZoom ?? 1) >= FULL_ZOOM.length - 1 ? 'disabled' : ''}>+</button></div>
     <span class="grow"></span>
     ${canMove && !ui.re ? '<button class="btn sm" data-act="reStart">Xếp phòng</button>' : ''}
-    ${canAdd ? '<button class="btn primary sm" data-act="newBk" aria-label="Đặt phòng">+ Đặt</button>' : ''}
-    <button class="btn sm" data-act="calFull" aria-label="Thoát toàn màn hình">✕</button>
   </div>` : `<div class="cal-tools">
     <div class="seg"><button data-act="calMove" data-d="-1" aria-label="Lùi">‹</button><button data-act="calToday">Hôm nay</button><button data-act="calMove" data-d="1" aria-label="Tới">›</button></div>
     <span class="range">${rangeLbl}</span>
@@ -814,11 +813,12 @@ function vCal(){
         // Thanh quá hẹp (thường là đơn theo giờ ở lịch nhiều ngày): GIỮ ĐÚNG độ rộng theo thời gian đặt (người dùng 12/12/2026: không được nới thanh),
         // tên khách ghi NGAY TRONG thanh, chữ nhỏ. Đủ rộng thì 2 chữ cuối của tên nằm ngang 2 dòng sát nhau; hẹp quá thì ghi tên gọi theo chiều dọc.
         if (w < 64 && b.kind !== 'khoa'){
-          const ws = guestName(b).trim().split(/\s+/).slice(-2), vert = w < 26;
+          const ws = guestName(b).trim().split(/\s+/).slice(-2);
           // Kiểu dọc vẫn đủ 2 chữ cuối của tên (người dùng 12/12/2026): ghi 1 dòng dọc, chữ tự thu nhỏ cho vừa chiều cao thanh (tối thiểu 6px).
-          const vTxt = ws.join(' '), vH = (ui.calFull ? FULL_ROWH : ROWH) - 8, vFs = Math.max(6, Math.min(ui.calFull ? 10 : 9, vH / (vTxt.length * 0.7)));
-          const inner = vert ? `<span class="nv" style="font-size:${vFs.toFixed(1)}px">${esc(vTxt)}</span>` : ws.map(x => `<span class="nw">${esc(x)}</span>`).join('');
-          return `<div class="bar narrow ${vert ? 'vert' : ws.length > 1 ? 'two' : ''} ${stCls(b)}${qc}${reCls(b)}" data-act="openBk" data-id="${b.id}" ${draggable ? 'data-drag="1"' : ''} style="left:${left}px;width:${w}px${lst(b)}" title="${esc(title)}">${inner}</div>`;
+          // Luôn viết ngang (người dùng 12/12/2026): 2 chữ cuối nằm trên/dưới, thanh hẹp thì chữ tự nhỏ lại cho vừa bề ngang (tối thiểu 5px).
+          const fs = Math.max(5, Math.min(ui.calFull ? 10 : 9, (w - 2) / (Math.max(...ws.map(x => x.length)) * 0.6)));
+          const inner = ws.map(x => `<span class="nw" style="font-size:${fs.toFixed(1)}px">${esc(x)}</span>`).join('');
+          return `<div class="bar narrow ${ws.length > 1 ? 'two' : ''} ${stCls(b)}${qc}${reCls(b)}" data-act="openBk" data-id="${b.id}" ${draggable ? 'data-drag="1"' : ''} style="left:${left}px;width:${w}px${lst(b)}" title="${esc(title)}">${inner}</div>`;
         }
         return `<div class="bar ${stCls(b)}${qc}${reCls(b)}" data-act="openBk" data-id="${b.id}" ${draggable ? 'data-drag="1"' : ''} style="left:${left}px;width:${w}px${lst(b)}" title="${esc(title)}">${b.kind === 'khoa' ? '' : srcBadge(b.source, 'sm')}<span class="bar-t">${esc(nm)}${tt}</span>${grip ? '<i class="bar-grip"></i>' : ''}</div>`;
       }).join('');
