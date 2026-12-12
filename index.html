@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
-<script src="config.js?v=202612120944"></script><title>Sổ Phòng</title></head><body>
+<script src="config.js?v=202612121020"></script><title>Sổ Phòng</title></head><body>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -189,6 +189,13 @@ label.f > input,label.f > select,label.f > textarea{color:var(--ink);font-size:1
 .dot{width:9px;height:9px;border-radius:50%;flex:0 0 auto;background:currentColor}
 .track{position:relative;flex:0 0 auto;cursor:cell}
 .today-col{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--accent) 8%,transparent);pointer-events:none;z-index:0}
+.re-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 12px;margin:0 0 8px;border:1px solid var(--st-noshow);border-radius:10px;background:color-mix(in srgb,var(--st-noshow) 12%,var(--surface));font-size:13px}
+.calfull .re-bar{margin:0;border-radius:0;border-width:0 0 1px;padding:6px 8px}
+.re-bar .red{color:var(--st-late);font-weight:700} .re-bar .okc{color:var(--st-in);font-weight:700} .re-bar .grow{flex:1}
+.bar.re-moved{outline:2px dashed var(--ink);outline-offset:1px}
+.bar.re-clash{box-shadow:0 0 0 2px var(--st-late),0 0 0 4px color-mix(in srgb,var(--st-late) 30%,transparent)}
+.re-rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px}
+.re-rooms .btn{justify-content:center;font-weight:700}
 .pick-line{position:absolute;top:0;bottom:0;width:2px;background:var(--st-late);z-index:5;pointer-events:none;box-shadow:0 0 0 1px color-mix(in srgb,var(--st-late) 25%,transparent)}
 .pick-line::before{content:attr(data-t);position:absolute;top:2px;left:1px;transform:translateX(-50%);background:var(--st-late);color:var(--surface);font-size:11px;font-weight:800;padding:1px 5px;border-radius:4px}
 .cal-day.pickable{cursor:pointer}
@@ -705,13 +712,48 @@ function dayWidth(days){
   const z = ui.calZoom === undefined ? 1 : ui.calZoom;
   return ui.fullDay ? 24 * (FULL_HOUR[z] || 52) : (FULL_ZOOM[z] || 130);
 }
+/* ====== Xếp lại phòng (12/12/2026): nháp đổi phòng nhiều lượt, tạm cho trùng, Lưu một lần (moveMany) ====== */
+const roomOf = b => (ui.re && ui.re.moves[b.id]) || b.roomId;
+// Các chỗ trùng có dính tới lượt vừa đổi trong nháp (trùng cũ sẵn có thì bỏ qua).
+function reClash(){
+  const out = { ids: new Set(), list: [] }; if (!ui.re) return out;
+  const moved = ui.re.moves, by = {};
+  S.bookings.filter(isActive).forEach(b => { const k = roomOf(b); (by[k] = by[k] || []).push([b, span(b)]); });
+  Object.values(by).forEach(l => {
+    l.sort((x, y) => x[1][0] - y[1][0]);
+    for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++){
+      const [a, sa] = l[i], [b, sb] = l[j]; if (sb[0] >= sa[1]) break;
+      if (!moved[a.id] && !moved[b.id]) continue;
+      out.ids.add(a.id); out.ids.add(b.id);
+      const r = RM(H(a.houseId), roomOf(a)); out.list.push({ room: r ? r.name : '?', t: sb[0] });
+    }
+  });
+  return out;
+}
+function reSet(id, room){
+  const b = S.bookings.find(x => x.id === id); if (!b || !ui.re) return;
+  if (room === b.roomId) delete ui.re.moves[id]; else ui.re.moves[id] = room;
+}
+function reMenu(id){
+  const b = S.bookings.find(x => x.id === id); if (!b) return;
+  const h = H(b.houseId);
+  if (!can(h.id, 'lich', 'sua') || ['booked', 'inhouse', 'block'].indexOf(b.status) < 0) return toast('Lượt này không đổi phòng được.', true);
+  const cur = roomOf(b), rooms = groupRooms(h, h.rooms);
+  openModal(`<div>${mHead('Chuyển ' + esc(b.kind === 'khoa' ? 'khóa phòng' : guestName(b)) + ' sang phòng…')}<div class="modal-b">
+    <div class="muted small">${fDT(b.aci || b.ci)} → ${fDT(b.co)} · đang ở phòng <b>${esc((RM(h, cur) || {}).name || '?')}</b>${cur !== b.roomId ? ` (gốc: ${esc((RM(h, b.roomId) || {}).name || '?')})` : ''}</div>
+    <div class="re-rooms">${rooms.filter(r => !r.sub).map(r => `<button type="button" class="btn${r.id === cur ? ' primary' : ''}" data-act="reTo" data-id="${b.id}" data-room="${r.id}">${esc(r.name)}</button>`).join('')}</div>
+    ${cur !== b.roomId ? `<button type="button" class="btn" data-act="reTo" data-id="${b.id}" data-room="${b.roomId}">↩ Về phòng cũ</button>` : ''}
+    <div class="note">Chưa lưu ngay. Đổi xong các khách khác rồi bấm <b>Lưu</b> trên lịch.</div>
+  </div><div class="modal-f"><button class="btn" type="button" data-act="close">Đóng</button></div></div>`);
+}
 function vCal(){
   const hs = housesWith('lich'); if (!hs.length) return vNone();
   NAMEW = ui.calFull && isPhone() ? 72 : 104;
   if (ui.calFull && ui.calMode === 'list') ui.calMode = 'grid';
   const days = calDaysNow(), start = calStartNow(), end = start + days*DAY;
   const canAdd = hs.some(h => can(h.id, 'datphong', 'them'));
-  const canBlock = hs.some(h => can(h.id, 'lich', 'them'));
+  const canBlock = hs.some(h => can(h.id, 'lich', 'them')), canMove = hs.some(h => can(h.id, 'lich', 'sua'));
+  if (ui.re) ui.calMode = 'grid';
   const floors = [...new Set(hs.flatMap(h => h.rooms.map(r => r.floor)))].sort((a, b) => a - b);
   const rangeLbl = days === 1 ? `${WD[new Date(start).getDay()]} ${fDY(start)}` : `${fD(start)} – ${fDY(end - DAY)}`;
   const tools = ui.calFull ? `<div class="cal-tools">
@@ -719,6 +761,7 @@ function vCal(){
     <div class="seg"><button data-act="fullMove" data-d="-1" aria-label="${ui.fullDay ? 'Hôm trước' : 'Lùi 2 tuần'}">‹</button><button data-act="fullToday">${ui.fullDay ? (start === sod(Date.now()) ? 'Hôm nay' : WD[new Date(start).getDay()] + ' ' + fD(start)) : 'Hôm nay'}</button><button data-act="fullMove" data-d="1" aria-label="${ui.fullDay ? 'Hôm sau' : 'Tới 2 tuần'}">›</button></div>
     <div class="seg"><button data-act="fullZoom" data-d="-1" aria-label="Thu nhỏ" ${(ui.calZoom ?? 1) <= 0 ? 'disabled' : ''}>−</button><button data-act="fullZoom" data-d="1" aria-label="Phóng to" ${(ui.calZoom ?? 1) >= FULL_ZOOM.length - 1 ? 'disabled' : ''}>+</button></div>
     <span class="grow"></span>
+    ${canMove && !ui.re ? '<button class="btn sm" data-act="reStart">Xếp phòng</button>' : ''}
     ${canAdd ? '<button class="btn primary sm" data-act="newBk" aria-label="Đặt phòng">+ Đặt</button>' : ''}
     <button class="btn sm" data-act="calFull" aria-label="Thoát toàn màn hình">✕</button>
   </div>` : `<div class="cal-tools">
@@ -731,6 +774,7 @@ function vCal(){
     <select data-chg="floor" aria-label="Lọc tầng"><option value="">Mọi tầng</option>${floors.map(f => `<option value="${f}"${String(ui.floor) === String(f) ? ' selected' : ''}>Tầng ${f}</option>`).join('')}</select>
     <label class="row small muted" style="gap:5px"><input type="checkbox" data-chg="showCancel" ${ui.showCancel ? 'checked' : ''}>Hiện lượt đã hủy</label>
     <span class="grow"></span>
+    ${canMove && !ui.re ? '<button class="btn" data-act="reStart" title="Đổi phòng nhiều khách cùng lúc, đổi chéo được">Xếp lại phòng</button>' : ''}
     ${canBlock ? '<button class="btn" data-act="newBlock">Khóa phòng</button>' : ''}
     ${canAdd ? '<button class="btn primary" data-act="newBk">+ Đặt phòng</button>' : ''}
   </div>
@@ -745,7 +789,7 @@ function vCal(){
   head += '</div>';
   const q = ui.q.trim().toLowerCase();
   const bg = days === 1 ? `background-image:linear-gradient(to right,var(--line) 1px,transparent 1px);background-size:${pph}px 100%` : `background-image:linear-gradient(to right,var(--line) 1px,transparent 1px);background-size:${dayW}px 100%`;
-  let rows = '';
+  let rows = ''; const reC = reClash();
   for (const h of hs){
     const rooms = h.rooms.filter(r => ui.floor === '' || String(r.floor) === String(ui.floor));
     if (!rooms.length) continue;
@@ -753,14 +797,19 @@ function vCal(){
     const dragOK = can(h.id, 'lich', 'sua');
     for (const r of groupRooms(h, rooms)){
       if (r.sub){ rows += `<div class="cal-subrow" style="width:${NAMEW + W}px"><span class="cal-sub">${esc(subName(r.sub))}</span></div>`; continue; }
-      const bars = S.bookings.filter(b => b.roomId === r.id && (ui.showCancel || b.status !== 'cancelled')).map(b => {
+      // Chế độ Xếp lại phòng: lượt đặt hiện ở phòng nháp (roomOf); lượt trùng nhau tách thành nhiều tầng để thanh nào cũng bấm/kéo được.
+      const RH = ui.calFull ? FULL_ROWH : ROWH, lanes = {}; let nL = 1;
+      if (ui.re){ const ends = []; S.bookings.filter(b => roomOf(b) === r.id && isActive(b)).map(b => [b, span(b)]).sort((x, y) => x[1][0] - y[1][0]).forEach(([b, [s, e]]) => { let i = ends.findIndex(z => z <= s); if (i < 0){ i = ends.length; ends.push(e); } else ends[i] = e; lanes[b.id] = i; }); nL = Math.max(1, ends.length); }
+      const lst = b => ui.re ? `;top:${(lanes[b.id] || 0) * RH + 4}px;height:${RH - 8}px` : '';
+      const reCls = b => ui.re ? (ui.re.moves[b.id] ? ' re-moved' : '') + (reC.ids.has(b.id) ? ' re-clash' : '') : '';
+      const bars = S.bookings.filter(b => roomOf(b) === r.id && (ui.showCancel || b.status !== 'cancelled')).map(b => {
         const [s, e] = span(b); if (e <= start || s >= end) return '';
         const left = Math.max(0, (s - start) / HOUR * pph), right = Math.min(W, (e - start) / HOUR * pph), w = Math.max(6, right - left);
         const nm = b.kind === 'khoa' ? 'Khóa · ' + (b.note || 'bảo trì') : guestName(b);
         const tt = b.kind === 'khoa' ? '' : ` <small>${fT(b.aci || b.ci)}→${fT(b.status === 'checkedout' ? b.aco : b.co)}</small>`;
         const hay = (b.guest.name + ' ' + b.guest.phone + ' ' + b.otaCode).toLowerCase();
         const qc = q ? (can(b.houseId, 'khach') && hay.includes(q) ? ' hit' : ' dim') : '';
-        const draggable = dragOK && (b.status === 'booked' || b.status === 'inhouse' || b.status === 'block');
+        const draggable = dragOK && (b.status === 'booked' || b.status === 'inhouse' || b.status === 'block'), grip = draggable && !ui.re;
         const title = `${nm} · ${stName(b)} · ${fT(b.aci || b.ci)} ${fD(b.aci || b.ci)} → ${fT(b.status === 'checkedout' ? b.aco : b.co)} ${fD(b.status === 'checkedout' ? b.aco : b.co)}`;
         // Thanh quá hẹp (thường là đơn theo giờ ở lịch nhiều ngày): GIỮ ĐÚNG độ rộng theo thời gian đặt (người dùng 12/12/2026: không được nới thanh),
         // tên khách ghi NGAY TRONG thanh, chữ nhỏ. Đủ rộng thì 2 chữ cuối của tên nằm ngang 2 dòng sát nhau; hẹp quá thì ghi tên gọi theo chiều dọc.
@@ -769,14 +818,14 @@ function vCal(){
           // Kiểu dọc vẫn đủ 2 chữ cuối của tên (người dùng 12/12/2026): ghi 1 dòng dọc, chữ tự thu nhỏ cho vừa chiều cao thanh (tối thiểu 6px).
           const vTxt = ws.join(' '), vH = (ui.calFull ? FULL_ROWH : ROWH) - 8, vFs = Math.max(6, Math.min(ui.calFull ? 10 : 9, vH / (vTxt.length * 0.7)));
           const inner = vert ? `<span class="nv" style="font-size:${vFs.toFixed(1)}px">${esc(vTxt)}</span>` : ws.map(x => `<span class="nw">${esc(x)}</span>`).join('');
-          return `<div class="bar narrow ${vert ? 'vert' : ws.length > 1 ? 'two' : ''} ${stCls(b)}${qc}" data-act="openBk" data-id="${b.id}" ${draggable ? 'data-drag="1"' : ''} style="left:${left}px;width:${w}px" title="${esc(title)}">${inner}</div>`;
+          return `<div class="bar narrow ${vert ? 'vert' : ws.length > 1 ? 'two' : ''} ${stCls(b)}${qc}${reCls(b)}" data-act="openBk" data-id="${b.id}" ${draggable ? 'data-drag="1"' : ''} style="left:${left}px;width:${w}px${lst(b)}" title="${esc(title)}">${inner}</div>`;
         }
-        return `<div class="bar ${stCls(b)}${qc}" data-act="openBk" data-id="${b.id}" ${draggable ? 'data-drag="1"' : ''} style="left:${left}px;width:${w}px" title="${esc(title)}">${b.kind === 'khoa' ? '' : srcBadge(b.source, 'sm')}<span class="bar-t">${esc(nm)}${tt}</span>${draggable ? '<i class="bar-grip"></i>' : ''}</div>`;
+        return `<div class="bar ${stCls(b)}${qc}${reCls(b)}" data-act="openBk" data-id="${b.id}" ${draggable ? 'data-drag="1"' : ''} style="left:${left}px;width:${w}px${lst(b)}" title="${esc(title)}">${b.kind === 'khoa' ? '' : srcBadge(b.source, 'sm')}<span class="bar-t">${esc(nm)}${tt}</span>${grip ? '<i class="bar-grip"></i>' : ''}</div>`;
       }).join('');
       // Lịch 1 ngày: ghi "trống …" giữa 2 lượt liền nhau của cùng phòng, để xếp khách theo giờ. Dưới 1 giờ tô đỏ (khó kịp dọn).
       let gaps = '';
       if (days === 1){
-        const sp = S.bookings.filter(b => b.roomId === r.id && isActive(b)).map(span).filter(([s, e]) => e > start - DAY && s < end + DAY).sort((a, b) => a[0] - b[0]);
+        const sp = ui.re ? [] : S.bookings.filter(b => b.roomId === r.id && isActive(b)).map(span).filter(([s, e]) => e > start - DAY && s < end + DAY).sort((a, b) => a[0] - b[0]);
         for (let i = 1; i < sp.length; i++){
           const a = sp[i - 1][1], z = sp[i][0]; if (z - a < MIN || z <= start || a >= end) continue;
           const l = Math.max(0, (a - start) / HOUR * pph), rr = Math.min(W, (z - start) / HOUR * pph); if (rr - l < 18) continue;
@@ -785,7 +834,7 @@ function vCal(){
       }
       const t = typeOf(h, r);
       const canNew = can(h.id, 'datphong', 'them');
-      rows += `<div class="cal-row"><div class="cal-name${canNew ? ' can-new' : ''}" ${canNew ? `data-act="newBk" data-house="${h.id}" data-room="${r.id}" title="Bấm để đặt phòng ${esc(r.name)}"` : ''}><span class="dot hk-${r.hk}" title="${HK[r.hk]}"></span><div style="min-width:0"><b>${esc(r.name)}${canNew ? '<i class="plus">+</i>' : ''}</b><small>${esc(t ? t.name : '')} · T${r.floor}</small></div></div><div class="track" data-act="calNew" data-house="${h.id}" data-room="${r.id}" style="width:${W}px;${bg}">${gaps}${bars}</div></div>`;
+      rows += `<div class="cal-row"${nL > 1 ? ` style="height:${nL * RH}px"` : ''}><div class="cal-name${canNew ? ' can-new' : ''}" ${canNew ? `data-act="newBk" data-house="${h.id}" data-room="${r.id}" title="Bấm để đặt phòng ${esc(r.name)}"` : ''}><span class="dot hk-${r.hk}" title="${HK[r.hk]}"></span><div style="min-width:0"><b>${esc(r.name)}${canNew ? '<i class="plus">+</i>' : ''}</b><small>${esc(t ? t.name : '')} · T${r.floor}</small></div></div><div class="track" data-act="calNew" data-house="${h.id}" data-room="${r.id}" style="width:${W}px;${bg}">${gaps}${bars}</div></div>`;
     }
   }
   const todayCol = days > 1 && T >= start && T < end ? `<div class="today-col" style="left:${NAMEW + (T - start) / HOUR * pph}px;width:${dayW}px"></div>` : '';
@@ -793,7 +842,12 @@ function vCal(){
   // Vạch giờ chọn (lịch 1 ngày): bấm ô giờ trên đầu lịch để kẻ vạch đỏ dọc qua mọi phòng, dễ tìm phòng trống giờ đó (người dùng yêu cầu 12/12/2026).
   const pickLine = days === 1 && ui.pickH != null ? `<div class="pick-line" data-t="${pad(ui.pickH)}:00" style="left:${NAMEW + ui.pickH * pph}px"></div>` : '';
   const grid = `<div class="cal-scroll" style="--namew:${NAMEW}px;--rowh:${ui.calFull ? FULL_ROWH : ROWH}px"><div class="cal-inner" style="width:${NAMEW + W}px">${head}<div style="position:relative">${todayCol}${nowLine}${pickLine}${rows || '<div class="empty" style="margin:12px">Không có phòng nào khớp bộ lọc.</div>'}</div></div></div>`;
-  return ui.calFull ? `<div class="calfull">${tools}${grid}</div>` : tools + grid;
+  // Thanh điều khiển chế độ Xếp lại phòng (nháp, chưa lưu).
+  const reN = ui.re ? Object.keys(ui.re.moves).length : 0;
+  const reBar = ui.re ? `<div class="re-bar"><b>Đang xếp lại phòng — chưa lưu.</b><span>${reN ? `Đã đổi ${reN} lượt.` : 'Kéo thanh lên/xuống (hoặc bấm vào thanh) để chuyển khách sang phòng khác. Tạm thời được trùng.'}</span>`
+    + (reC.list.length ? `<span class="red">Còn ${reC.list.length} chỗ trùng: ${reC.list.slice(0, 3).map(x => `P${esc(x.room)} lúc ${fDT(x.t)}`).join(', ')}${reC.list.length > 3 ? '…' : ''}</span>` : reN ? '<span class="okc">Không còn chỗ trùng, bấm Lưu.</span>' : '')
+    + `<span class="grow"></span><button class="btn sm" data-act="reCancel">Hủy</button><button class="btn primary sm" data-act="reSave" ${reC.list.length || !reN ? 'disabled' : ''}>Lưu</button></div>` : '';
+  return ui.calFull ? `<div class="calfull">${tools}${reBar}${grid}</div>` : tools + reBar + grid;
 }
 // Thứ tự phòng trên lịch = thứ tự trong "Cài đặt → Phòng" (người dùng tự xếp bằng nút ↑ ↓, 10/12/2026).
 // Vẫn gom theo loại phòng; nhóm nào có phòng đứng trước trong danh sách thì nhóm đó lên trước.
@@ -1977,7 +2031,7 @@ document.addEventListener('pointermove', e => {
   if (!drag) return;
   const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
   if (!drag.moved){ if (Math.hypot(dx, dy) < 6) return; drag.moved = true; drag.bar.classList.add('dragging'); }
-  if (drag.mode === 'move') drag.bar.style.transform = `translate(${drag.b.status === 'inhouse' ? 0 : dx}px,${dy}px)`;
+  if (drag.mode === 'move') drag.bar.style.transform = `translate(${drag.b.status === 'inhouse' || ui.re ? 0 : dx}px,${dy}px)`;
   else drag.bar.style.width = Math.max(8, drag.w0 + dx) + 'px';
   e.preventDefault();
 });
@@ -1985,6 +2039,7 @@ document.addEventListener('pointerup', e => {
   if (!drag) return; const d = drag; drag = null;
   if (!d.moved) return;
   suppressUntil = Date.now() + 350;
+  if (ui.re){ const under = document.elementFromPoint(e.clientX, e.clientY), track = under && under.closest('.track'); if (track && track.dataset.house === d.b.houseId) reSet(d.b.id, track.dataset.room); return render(); }
   const b = d.b, h = H(b.houseId), pph = dayWidth(ui.calDays) / 24, dx = e.clientX - d.x0;
   const raw = dx / pph * HOUR, step = calDaysNow() === 1 ? 30*MIN : DAY, shift = Math.round(raw / step) * step;
   const cand = { ...b };
@@ -2003,6 +2058,7 @@ document.addEventListener('pointerup', e => {
 /* ====== sự kiện ====== */
 const A = {
   view: d => { if (d.v === 'cal' && ui.view !== 'cal'){ ui.calDays = 3; ui.calStart = sod(Date.now()) - DAY; ui.fullDay = false; ui.pickH = null; }
+    if (d.v !== 'cal') ui.re = null;
     ui.view = d.v; if (d.v === 'cal'){ ui.scrollNow = true; if (isPhone()){ ui.calFull = true; ui.fullStart = 0; } } render(); window.scrollTo(0, 0); if (d.v === 'log') loadLogs(); },
   logout: () => { rpc('logout'); TOKEN = ''; saveTok(); S = null; me = null; ui.house = 'all'; saveUI(); render(); },
   theme: () => { ui.theme = ui.theme === '' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'light' : 'dark') : ui.theme === 'dark' ? 'light' : 'dark'; applyTheme(); render(); savePrefs(); },
@@ -2016,7 +2072,7 @@ const A = {
   calMode: d => { ui.calMode = d.m; ui.scrollNow = true; render(); },
   listMove: d => { ui.listDay = sod(ui.listDay + (+d.d) * DAY + 2*HOUR); render(); },
   listToday: () => { ui.listDay = sod(Date.now()); render(); },
-  calNew: (d, el, e) => {
+  calNew: (d, el, e) => { if (ui.re) return;
     if (!can(d.house, 'datphong', 'them')) return;
     const pph = dayWidth(ui.calDays) / 24, x = e.clientX - el.getBoundingClientRect().left;
     const oneDay = calDaysNow() === 1;
@@ -2086,7 +2142,11 @@ const A = {
   newBk: d => { openBookingForm({ houseId: d.house || (ui.house !== 'all' ? ui.house : null), roomId: d.room, ci: d.day ? +d.day : null }); },
   newBlock: () => openBlockForm(),
   editBlock: d => openBlockForm(d.id),
-  openBk: d => { if (Date.now() < suppressUntil) return; openBooking(d.id); },
+  openBk: d => { if (Date.now() < suppressUntil) return; if (ui.re) return reMenu(d.id); openBooking(d.id); },
+  reStart: () => { ui.re = { moves: {} }; ui.calMode = 'grid'; ui.pickH = null; render(); toast('Kéo thanh sang phòng khác hoặc bấm vào thanh để chọn phòng. Chưa lưu cho tới khi bấm Lưu.'); },
+  reCancel: async () => { if (Object.keys(ui.re.moves).length && !(await confirmBox({ title:'Hủy xếp lại phòng?', html:'Các thay đổi chưa lưu sẽ bỏ hết, lịch trở về như cũ.', ok:'Bỏ thay đổi', danger:true }))) return; ui.re = null; render(); },
+  reSave: () => { if (!ui.re || reClash().list.length) return; const moves = Object.entries(ui.re.moves).map(([id, roomId]) => ({ id, roomId })); if (!moves.length) return; call('moveMany', { moves }, { after: () => { ui.re = null; render(); } }); },
+  reTo: d => { reSet(d.id, d.room); closeModal(); render(); },
   editBk: d => openBookingForm({ bookingId: d.id }),
   checkin: d => doCheckin(d.id),
   checkout: d => openCheckout(d.id),
@@ -2298,7 +2358,7 @@ async function refresh(){
   try { savedUI = JSON.parse(localStorage.getItem(UIKEY)); } catch(e){}
   ui = { ...defaultUI(), ...(savedUI || {}), scrollNow: true };
   // Lịch luôn mở ở 3 ngày (người dùng yêu cầu 12/12/2026).
-  ui.calDays = 3; ui.calStart = sod(Date.now()) - DAY; ui.fullDay = false; ui.fullStart = 0; ui.pickH = null;
+  ui.calDays = 3; ui.calStart = sod(Date.now()) - DAY; ui.fullDay = false; ui.fullStart = 0; ui.pickH = null; ui.re = null;
   applyTheme();
   app.innerHTML = '<div class="empty" style="margin-top:20vh">Đang tải dữ liệu…</div>';
   let local = ''; try { local = localStorage.getItem(TOKKEY) || ''; } catch(e){}
