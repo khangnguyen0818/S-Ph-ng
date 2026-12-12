@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
-<script src="config.js?v=202612121029"></script><title>Sổ Phòng</title></head><body>
+<script src="config.js?v=202612121513"></script><title>Sổ Phòng</title></head><body>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -190,8 +190,10 @@ label.f > input,label.f > select,label.f > textarea{color:var(--ink);font-size:1
 .track{position:relative;flex:0 0 auto;cursor:cell}
 .today-col{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--accent) 8%,transparent);pointer-events:none;z-index:0}
 .calfull .full-x{min-height:40px;min-width:44px;padding:0 10px;font-size:22px;line-height:1;font-weight:700}
+.off-btn{opacity:.55;border-style:dashed}
 .re-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 12px;margin:0 0 8px;border:1px solid var(--st-noshow);border-radius:10px;background:color-mix(in srgb,var(--st-noshow) 12%,var(--surface));font-size:13px}
 .calfull .calfull .full-x{min-height:40px;min-width:44px;padding:0 10px;font-size:22px;line-height:1;font-weight:700}
+.off-btn{opacity:.55;border-style:dashed}
 .re-bar{margin:0;border-radius:0;border-width:0 0 1px;padding:6px 8px}
 .re-bar .red{color:var(--st-late);font-weight:700} .re-bar .okc{color:var(--st-in);font-weight:700} .re-bar .grow{flex:1}
 .bar.re-moved{outline:2px dashed var(--ink);outline-offset:1px}
@@ -662,7 +664,7 @@ function vToday(){
   const arrRow = b => { const h = H(b.houseId), r = RM(h, b.roomId), late = b.ci < now; return `<div class="li click" data-act="openBk" data-id="${b.id}">
       <div class="when">${fT(b.ci)}</div>${roomCell(b)}
       <div class="main"><b>${esc(guestName(b))}</b><span class="small muted">${hc(b)}${srcBadge(b.source, 'sm')} ${esc(b.source)} · ${BKIND[b.kind]}${late ? ` · <span class="late-text">trễ ${dur(now - b.ci)}</span>` : ''}${r && r.hk !== 'sach' ? ` · <span class="${'hk-' + r.hk}">phòng ${HK[r.hk].toLowerCase()}</span>` : ''}</span></div>
-      ${can(b.houseId, 'datphong', 'sua') ? `<button class="btn sm ${b.infoSent ? '' : 'warn-btn'}" data-act="sendInfo" data-id="${b.id}" title="${b.infoSent ? 'Đã gửi lúc ' + fDT(b.infoSent) : 'Chưa gửi thông tin nhận phòng'}">${b.infoSent ? 'Đã gửi tin' : 'Gửi tin'}</button><button class="btn sm primary" data-act="checkin" data-id="${b.id}">Nhận phòng</button>` : ''}</div>`; };
+      ${can(b.houseId, 'datphong', 'sua') ? `<button class="btn sm ${notReady(b) ? 'off-btn' : b.infoSent ? '' : 'warn-btn'}" data-act="sendInfo" data-id="${b.id}" title="${notReady(b) ? 'Phòng chưa dọn xong, chưa gửi được' : b.infoSent ? 'Đã gửi lúc ' + fDT(b.infoSent) : 'Chưa gửi thông tin nhận phòng'}">${notReady(b) ? 'Chờ dọn' : b.infoSent ? 'Đã gửi tin' : 'Gửi tin'}</button><button class="btn sm primary" data-act="checkin" data-id="${b.id}">Nhận phòng</button>` : ''}</div>`; };
   const depRow = (b, isOver) => `<div class="li click" data-act="openBk" data-id="${b.id}">
       <div class="when ${isOver ? 'red' : ''}">${fT(b.co)}</div>${roomCell(b)}
       <div class="main"><b>${esc(guestName(b))}</b><span class="small muted">${hc(b)}${BKIND[b.kind]} · ${isOver ? `<span class="late-text">quá giờ ${dur(now - b.co)}</span>` : 'còn ' + dur(b.co - now)}</span></div>
@@ -1376,7 +1378,7 @@ function openBooking(id){
   const qrContent = `${r.name} ${b.guest.name}`.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').replace(/[^A-Za-z0-9 ]/g, '').toUpperCase().slice(0, 40);
   const acts = [];
   if (can(h.id, 'datphong', 'them')) acts.push(`<button class="btn" data-act="bkAfter" data-id="${b.id}" title="Đặt lượt mới cho phòng ${esc(r.name)}, bắt đầu ngay sau lượt này">+ Đặt tiếp phòng này</button>`);
-  if (canE && (b.status === 'booked' || b.status === 'inhouse')) acts.push(`<button class="btn ${b.infoSent ? '' : 'primary'}" data-act="sendInfo" data-id="${b.id}">${b.infoSent ? 'Gửi lại thông tin' : 'Gửi thông tin nhận phòng'}</button>`);
+  if (canE && (b.status === 'booked' || b.status === 'inhouse')) acts.push(notReady(b) ? `<button class="btn off-btn" data-act="sendInfo" data-id="${b.id}" title="Phòng chưa dọn xong">Gửi thông tin (phòng chưa dọn)</button>` : `<button class="btn ${b.infoSent ? '' : 'primary'}" data-act="sendInfo" data-id="${b.id}">${b.infoSent ? 'Gửi lại thông tin' : 'Gửi thông tin nhận phòng'}</button>`);
   if (canE && b.status === 'booked') acts.push(`<button class="btn primary" data-act="checkin" data-id="${b.id}">Nhận phòng</button>`);
   if (canE && b.status === 'inhouse') acts.push(`<button class="btn primary" data-act="checkout" data-id="${b.id}">Trả phòng</button>`);
   if (canPay && (b.status === 'inhouse' || b.status === 'booked' || (b.status === 'checkedout' && remain > 0))) acts.push(`<button class="btn" data-act="addPay" data-id="${b.id}">Thu tiền</button>`);
@@ -1825,9 +1827,18 @@ async function makeCard(b){
   out.getContext('2d').drawImage(cv, 0, 0);
   return out.toDataURL('image/jpeg', 0.9);
 }
+// Phòng của lượt sắp nhận chưa Sạch → trả về { room, hk } để chặn gửi tin; khách đang ở thì không chặn.
+function notReady(b){
+  if (b.status !== 'booked') return null;
+  const r = RM(H(b.houseId), b.roomId);
+  return r && r.hk && r.hk !== 'sach' ? { room: r.name, hk: HK[r.hk] || r.hk } : null;
+}
 function openSendInfo(id){
   const b = S.bookings.find(x => x.id === id); if (!b) return;
   if (!can(b.houseId, 'datphong', 'sua')) return toast('Bạn không có quyền gửi thông tin cho khách.', true);
+  // Phòng chưa báo dọn xong (bẩn / đang dọn / chờ kiểm / bảo trì) thì chưa cho gửi thông tin nhận phòng (người dùng yêu cầu 12/12/2026).
+  const nr = notReady(b);
+  if (nr) return toast(`Chưa gửi được: phòng ${nr.room} đang “${nr.hk}”. Buồng phòng báo dọn xong (Sạch) rồi mới gửi thông tin nhận phòng.`, true);
   const d = infoData(b);
   modalState = { form:'info', id, img:'' };
   const warn = [];
