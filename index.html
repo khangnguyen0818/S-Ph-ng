@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
-<script src="config.js?v=202612121624"></script><title>Sổ Phòng</title></head><body>
+<script src="config.js?v=202612131052"></script><title>Sổ Phòng</title></head><body>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -76,6 +76,9 @@ h2{font-size:18px} h3{font-size:15px}
 @media (max-width:520px){.who-name small{display:none}.top{gap:8px}}
 
 input,select,textarea{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:7px 10px;min-height:38px;min-width:0}
+/* Điện thoại: chữ ô nhập >= 16px để iPhone không tự phóng to trang khi bấm vào ô (rồi kẹt ở mức phóng to). */
+@media (max-width:720px){input,select,textarea{font-size:16px}}
+.calfull{touch-action:pan-x pan-y}
 textarea{min-height:70px;resize:vertical;width:100%}
 input[type=checkbox],input[type=radio]{min-height:0;width:18px;height:18px;accent-color:var(--accent)}
 label.f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);font-weight:500;min-width:0}
@@ -606,6 +609,7 @@ function render(){
   <nav class="tabs">${tabs.map(t => `<button class="tab" data-act="view" data-v="${t.k}"${ui.view === t.k ? ' aria-current="page"' : ''}>${ICON[t.k]}<span>${t.n}</span></button>`).join('')}</nav>
   <main id="main">${(VIEWS[ui.view] || vNone)()}</main>`;
   document.documentElement.classList.toggle('noscroll', ui.view === 'cal' && !!ui.calFull);
+  zoomLock(ui.view === 'cal' && !!ui.calFull);
   const sc2 = $('.cal-scroll');
   if (sc2){
     if (ui.scrollNow){ const x = (Date.now() - calStartNow()) / HOUR * (dayWidth(calDaysNow()) / 24) - (ui.calFull ? (ui.fullDay ? dayWidth() / 24 : Math.min(90, dayWidth() * 0.6)) : 140); sc2.scrollLeft = Math.max(0, x); sc2.scrollTop = 0; ui.scrollNow = false; }
@@ -2029,6 +2033,19 @@ function openPin(id){
   openModal(`<form data-form="pin">${mHead((u.isOwner ? 'Đổi PIN của ' : 'Đặt lại PIN cho ') + esc(u.name))}<div class="modal-b"><label class="f">Mã PIN mới (6 số)<input id="pn-pin" required inputmode="numeric" pattern="\\d{6}" maxlength="6" autocomplete="new-password"></label><div class="err hidden" id="pn-err"></div></div>
     <div class="modal-f"><button class="btn" type="button" data-act="close">Thôi</button><button class="btn primary" type="submit">Lưu PIN</button></div></form>`);
 }
+
+/* ====== Lịch toàn màn hình: khóa phóng to bằng 2 ngón (người dùng 13/12/2026) ======
+   Trang hay bị phóng to che mất cột số phòng và hàng ngày, vuốt nhỏ lại khó. Khi ở toàn màn hình:
+   đưa trang về 100% và chặn véo/chạm-đúp phóng to; muốn to nhỏ thì dùng nút − + của lịch. Thoát toàn màn hình thì mở lại. */
+let zoomLocked = null;
+function zoomLock(on){
+  if (zoomLocked === on) return; zoomLocked = on;
+  const m = document.querySelector('meta[name=viewport]');
+  if (m) m.setAttribute('content', 'width=device-width, initial-scale=1, viewport-fit=cover' + (on ? ', maximum-scale=1, user-scalable=no' : ''));
+}
+const pinchBlock = e => { if (zoomLocked && (e.touches ? e.touches.length > 1 : true)) e.preventDefault(); };
+document.addEventListener('touchmove', pinchBlock, { passive:false });
+['gesturestart', 'gesturechange'].forEach(t => document.addEventListener(t, pinchBlock, { passive:false }));
 
 /* ====== kéo thả trên lịch ====== */
 let drag = null, suppressUntil = 0;
