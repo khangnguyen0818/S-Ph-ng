@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
-<script src="config.js?v=202612131052"></script><title>Sổ Phòng</title></head><body>
+<script src="config.js?v=202612131130"></script><title>Sổ Phòng</title></head><body>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -895,8 +895,13 @@ function hkItems(hs){
     const next = rb.filter(b => b.status === 'booked' && b.kind !== 'khoa' && b.ci > now - 12*HOUR).sort((a, b) => a.ci - b.ci)[0];
     const arrToday = next && next.ci < E;
     let cat, key = 0;
+    // Giao ca cùng giờ (người dùng 13/12/2026): khách cũ tới/quá giờ trả mà có khách mới nhận hôm nay, hoặc phòng có khách
+    // mà đang Bẩn/Đang dọn/Chờ kiểm → vẫn là GẤP cần dọn, không được nằm ở nhóm Khách đang ở.
+    const dirty = r.hk === 'ban' || r.hk === 'dangdon' || r.hk === 'chokiem';
+    const turnover = !!(inb && arrToday && now >= inb.co && r.hkOut !== inb.id);
     if (r.hk === 'baotri') cat = 6;
     else if (inb && r.hkOut === inb.id) cat = 7;   // khách đã đi sớm, buồng phòng đã dọn, chờ lễ tân trả phòng
+    else if (inb && (dirty || turnover)){ cat = 1; key = arrToday ? next.ci : now; }
     else if (inb){
       if (inb.co - now <= S.settings.prepH*HOUR){ cat = 3; key = inb.co; }
       else if (r.hkReq){ cat = 4; key = r.hkReq; }   // khách yêu cầu dọn
@@ -904,8 +909,8 @@ function hkItems(hs){
     }
     else if (r.hk === 'ban' || r.hk === 'dangdon' || r.hk === 'chokiem'){ if (arrToday){ cat = 1; key = next.ci; } else { cat = 2; key = lastOut ? lastOut.aco : 0; } }
     else cat = 7;
-    const red = next && arrToday && r.hk !== 'sach' && next.ci - now < S.settings.redM*MIN;
-    items.push({ h, r, cat, key, inb, lastOut, next, arrToday, red });
+    const red = next && arrToday && (r.hk !== 'sach' || turnover) && next.ci - now < S.settings.redM*MIN;
+    items.push({ h, r, cat, key, inb, lastOut, next, arrToday, red, turnover, dirty });
   }
   return items.sort((a, b) => a.cat - b.cat || a.key - b.key || a.r.name.localeCompare(b.r.name));
 }
@@ -922,7 +927,10 @@ function vHK(){
     const canDo = can(hid, 'donphong', 'sua'), canCheck = can(hid, 'kiemtra', 'sua'), canAssign = me.isOwner || can(hid, 'caidat', 'sua');
     const lines = [];
     const outDone = inb && r.hkOut === inb.id;
+    const hkShow = it.turnover && r.hk === 'sach' ? 'ban' : r.hk;   // tới giờ giao ca: hiện Bẩn dù khách cũ chưa bấm trả phòng
     if (outDone) lines.push(`<div class="hk-line"><span class="k">Khách đã đi · dọn xong lúc</span><span class="v">${fDT(r.hkDoneAt)}</span><span class="muted small">bởi ${esc(uname(r.hkBy))} · chờ lễ tân bấm Trả phòng</span></div>`);
+    // Giao ca cùng giờ: ghi gọn "Khách trả phòng lúc 11:00" (người dùng 13/12/2026: không hiện dài dòng "đang ở · quá …").
+    else if (it.turnover) lines.push(`<div class="hk-line"><span class="k">Khách trả phòng lúc</span><span class="v">${fDT(inb.co)}</span></div>`);
     else if (inb){ const od = now > inb.co; lines.push(`<div class="hk-line"><span class="k">Khách đang ở · trả lúc</span><span class="v ${od ? 'red' : ''}">${fDT(inb.co)}</span>${od ? `<span class="late-text">quá ${dur(now - inb.co)}</span>` : it.cat === 3 ? `<span class="countdown">còn ${dur(inb.co - now)}</span>` : ''}</div>`); }
     else if (lastOut && lastOut.aco > T - 12*HOUR) lines.push(`<div class="hk-line"><span class="k">Khách đã trả phòng lúc</span><span class="v">${fDT(lastOut.aco)}</span><span class="muted small">(${dur(now - lastOut.aco)} trước)</span></div>`);
     if (next) lines.push(`<div class="hk-line"><span class="k">Khách mới nhận phòng</span><span class="v">${fDT(next.ci)}</span>${it.arrToday ? `<span class="countdown ${red ? 'red' : ''}">${next.ci > now ? 'còn ' + dur(next.ci - now) : 'đã tới giờ'}</span>` : ''}${can(hid, 'khach') ? `<span class="muted small">${esc(next.guest.name)}</span>` : ''}</div>`);
@@ -933,7 +941,7 @@ function vHK(){
     const btn = [];
     if (canDo){
       if (r.hk === 'ban' || r.hk === 'dangdon' || r.hk === 'chokiem' || it.cat === 4) btn.push(`<button class="btn primary big" data-act="hk" data-op="clean" data-h="${hid}" data-r="${r.id}">Đã dọn xong</button>`);
-      if (inb && !outDone && r.hk !== 'baotri') btn.push(it.cat === 3
+      if (inb && !outDone && r.hk !== 'baotri' && !it.dirty) btn.push(it.cat === 3 || it.turnover
         ? `<button class="btn primary big" data-act="hk" data-op="cleanOut" data-h="${hid}" data-r="${r.id}" title="Khách đã đi (trả sớm), phòng đã dọn">Đã dọn xong</button>`
         : `<button class="btn sm" data-act="hk" data-op="cleanOut" data-h="${hid}" data-r="${r.id}">Khách đã đi · đã dọn</button>`);
       if (r.hk === 'baotri') btn.push(`<button class="btn big" data-act="hk" data-op="fixed" data-h="${hid}" data-r="${r.id}">Đã sửa xong</button>`);
@@ -941,14 +949,14 @@ function vHK(){
     }
     if (canDo && r.hk !== 'baotri') btn.push(`<button class="btn sm" data-act="hk" data-op="broken" data-h="${hid}" data-r="${r.id}">Báo hỏng</button>`);
     if (canDo) btn.push(`<button class="btn sm ghost" data-act="hk" data-op="note" data-h="${hid}" data-r="${r.id}">Ghi chú</button>`);
-    if (inb && !outDone && (canDo || can(hid, 'datphong', 'sua'))) btn.push(r.hkReq
+    if (inb && !outDone && it.cat !== 1 && (canDo || can(hid, 'datphong', 'sua'))) btn.push(r.hkReq
       ? `<button class="btn sm ghost" data-act="hk" data-op="unreq" data-h="${hid}" data-r="${r.id}">Hủy yêu cầu dọn</button>`
       : `<button class="btn sm" data-act="hk" data-op="req" data-h="${hid}" data-r="${r.id}">🧹 Khách yêu cầu dọn</button>`);
     const assign = canAssign ? `<label class="row small muted" style="gap:6px">Giao cho <select data-chg="assign" data-h="${hid}" data-r="${r.id}" style="min-height:30px;padding:3px 8px"><option value="">— Chưa giao —</option>${staff(h).map(u => `<option value="${u.id}"${r.assignee === u.id ? ' selected' : ''}>${esc(u.name)}</option>`).join('')}</select></label>` : (r.assignee ? `<span class="small muted">Giao cho: ${esc(uname(r.assignee))}</span>` : '');
     return `<article class="hk-card c${it.cat} ${red ? 'is-red' : ''}">
-      <div class="keytag hk-${r.hk}"><span class="hole"></span><b>${esc(r.name)}</b><small>Tầng ${r.floor}</small></div>
+      <div class="keytag hk-${hkShow}"><span class="hole"></span><b>${esc(r.name)}</b><small>Tầng ${r.floor}</small></div>
       <div class="hk-body">
-        <div class="row" style="gap:6px"><span class="pill hk-${r.hk}">${HK[r.hk]}</span>${multi ? `<span class="chip house">${esc(h.name)}</span>` : ''}${it.cat <= 2 ? `<span class="prio p${it.cat}" title="Mức ưu tiên">${it.cat}</span>` : ''}</div>
+        <div class="row" style="gap:6px"><span class="pill hk-${hkShow}">${HK[hkShow]}</span>${multi ? `<span class="chip house">${esc(h.name)}</span>` : ''}${it.cat <= 2 ? `<span class="prio p${it.cat}" title="Mức ưu tiên">${it.cat}</span>` : ''}</div>
         ${lines.join('')}
         <div class="hk-actions">${btn.join('')}</div>
         ${assign}
@@ -1403,7 +1411,7 @@ function openBooking(id){
        <dt>Số người</dt><dd>${b.guest.adults} người lớn${b.guest.children ? ', ' + b.guest.children + ' trẻ em' : ''}</dd>
        ${group.length ? `<dt>Đặt theo đoàn</dt><dd>cùng ${group.map(x => 'P' + esc(RM(h, x.roomId).name)).join(', ')}</dd>` : ''}
        ${b.note ? `<dt>Ghi chú</dt><dd>${esc(b.note)}</dd>` : ''}
-       <dt>Phòng hiện</dt><dd><span class="pill hk-${r.hk}">${HK[r.hk]}</span>${gateOf(h, r) ? ` · ${esc(gateOf(h, r).name)}` : ''}</dd>
+       <dt>Phòng hiện</dt><dd><span class="pill hk-${hkShow}">${HK[hkShow]}</span>${gateOf(h, r) ? ` · ${esc(gateOf(h, r).name)}` : ''}</dd>
        ${canE && (b.status === 'booked' || b.status === 'inhouse') ? `<dt>Gửi khách</dt><dd>${b.infoSent ? 'đã gửi thông tin lúc ' + fDT(b.infoSent) : '<span class="late-text">chưa gửi thông tin nhận phòng</span>'}</dd>` : ''}
      </dl>
      ${showM ? `<div class="card" style="padding:12px"><div class="money"><span>Tiền phòng</span><span>${money(b.price)}</span><span>Tiền cọc${depPctOf(b.price, b.deposit) ? ` (${depPctOf(b.price, b.deposit)}%)` : ''}</span><span>− ${money(b.deposit)}</span>${b.payments.map(p => `<span class="muted">${p.amt < 0 ? 'Hoàn tiền' : 'Đã thu'} · ${esc(p.method)} · ${fDT(p.at)}</span><span>${p.amt < 0 ? '+ ' + money(-p.amt) : '− ' + money(p.amt)}</span>`).join('')}<span class="tot">${remain > 0 ? 'Còn phải thu' : remain < 0 ? 'Thu thừa' : 'Đã thu đủ'}</span><span class="tot ${remain > 0 ? 'red' : ''}">${money(Math.abs(remain))}</span></div>
