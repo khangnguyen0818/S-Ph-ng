@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
-<script src="config.js?v=202612131130"></script><title>Sổ Phòng</title></head><body>
+<script src="config.js?v=202612131146"></script><title>Sổ Phòng</title></head><body>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1411,7 +1411,7 @@ function openBooking(id){
        <dt>Số người</dt><dd>${b.guest.adults} người lớn${b.guest.children ? ', ' + b.guest.children + ' trẻ em' : ''}</dd>
        ${group.length ? `<dt>Đặt theo đoàn</dt><dd>cùng ${group.map(x => 'P' + esc(RM(h, x.roomId).name)).join(', ')}</dd>` : ''}
        ${b.note ? `<dt>Ghi chú</dt><dd>${esc(b.note)}</dd>` : ''}
-       <dt>Phòng hiện</dt><dd><span class="pill hk-${hkShow}">${HK[hkShow]}</span>${gateOf(h, r) ? ` · ${esc(gateOf(h, r).name)}` : ''}</dd>
+       <dt>Phòng hiện</dt><dd><span class="pill hk-${r.hk}">${HK[r.hk]}</span>${gateOf(h, r) ? ` · ${esc(gateOf(h, r).name)}` : ''}</dd>
        ${canE && (b.status === 'booked' || b.status === 'inhouse') ? `<dt>Gửi khách</dt><dd>${b.infoSent ? 'đã gửi thông tin lúc ' + fDT(b.infoSent) : '<span class="late-text">chưa gửi thông tin nhận phòng</span>'}</dd>` : ''}
      </dl>
      ${showM ? `<div class="card" style="padding:12px"><div class="money"><span>Tiền phòng</span><span>${money(b.price)}</span><span>Tiền cọc${depPctOf(b.price, b.deposit) ? ` (${depPctOf(b.price, b.deposit)}%)` : ''}</span><span>− ${money(b.deposit)}</span>${b.payments.map(p => `<span class="muted">${p.amt < 0 ? 'Hoàn tiền' : 'Đã thu'} · ${esc(p.method)} · ${fDT(p.at)}</span><span>${p.amt < 0 ? '+ ' + money(-p.amt) : '− ' + money(p.amt)}</span>`).join('')}<span class="tot">${remain > 0 ? 'Còn phải thu' : remain < 0 ? 'Thu thừa' : 'Đã thu đủ'}</span><span class="tot ${remain > 0 ? 'red' : ''}">${money(Math.abs(remain))}</span></div>
