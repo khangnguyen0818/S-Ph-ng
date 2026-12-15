@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
-<script src="config.js?v=202612131146"></script><title>Sổ Phòng</title></head><body>
+<script src="config.js?v=202612150751"></script><title>Sổ Phòng</title></head><body>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -901,7 +901,8 @@ function hkItems(hs){
     const turnover = !!(inb && arrToday && now >= inb.co && r.hkOut !== inb.id);
     if (r.hk === 'baotri') cat = 6;
     else if (inb && r.hkOut === inb.id) cat = 7;   // khách đã đi sớm, buồng phòng đã dọn, chờ lễ tân trả phòng
-    else if (inb && (dirty || turnover)){ cat = 1; key = arrToday ? next.ci : now; }
+    // Sửa 15/12/2026: chỉ GẤP khi hôm nay có khách mới nhận phòng; khách đang ở mà phòng Bẩn, chưa có khách mới → xếp như khách đang ở.
+    else if (inb && arrToday && (dirty || turnover)){ cat = 1; key = next.ci; }
     else if (inb){
       if (inb.co - now <= S.settings.prepH*HOUR){ cat = 3; key = inb.co; }
       else if (r.hkReq){ cat = 4; key = r.hkReq; }   // khách yêu cầu dọn
