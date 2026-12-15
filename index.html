@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
-<script src="config.js?v=202612150942"></script><title>Sổ Phòng</title></head><body>
+<script src="config.js?v=202612150950"></script><title>Sổ Phòng</title></head><body>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1285,7 +1285,7 @@ function bookingRefresh(){
     const auto = first && co > ci ? priceFor(h, first, kind, ci, co) : 0;
     ms.auto = auto;
     const n = ms.sel.size || 1;
-    $('#f-hint').innerHTML = `Tiền phòng do bạn tự nhập, app không tự đổi. Giá tham khảo theo bảng giá: ${money(auto)}${!p.disabled && +p.value !== auto ? ` <button type="button" class="btn sm" data-act="useAutoPrice">Điền giá này</button>` : ''}${n > 1 ? ` · ${n} phòng, tổng ${money((+p.value || 0) * n)}` : ''}`;
+    $('#f-hint').innerHTML = `Giá tham khảo: ${money(auto)}${!p.disabled && +p.value !== auto ? ` <button type="button" class="btn sm" data-act="useAutoPrice">Điền giá này</button>` : ''}${n > 1 ? ` · ${n} phòng, tổng ${money((+p.value || 0) * n)}` : ''}`;
   }
   depInfo();
 }
