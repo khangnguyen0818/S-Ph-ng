@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
-<script src="config.js?v=202612150950"></script><title>Sổ Phòng</title></head><body>
+<script src="config.js?v=202612162037"></script><title>Sổ Phòng</title></head><body>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -199,6 +199,8 @@ label.f > input,label.f > select,label.f > textarea{color:var(--ink);font-size:1
 .off-btn{opacity:.55;border-style:dashed}
 .re-bar{margin:0;border-radius:0;border-width:0 0 1px;padding:6px 8px}
 .re-bar .red{color:var(--st-late);font-weight:700} .re-bar .okc{color:var(--st-in);font-weight:700} .re-bar .grow{flex:1}
+.sel-ci{position:absolute;top:3px;bottom:3px;border:2px solid var(--st-in);background:color-mix(in srgb,var(--st-in) 28%,transparent);border-radius:6px;pointer-events:none;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--text);z-index:1}
+.sel-bar{border-color:var(--st-in)}
 .bar.re-moved{outline:2px dashed var(--ink);outline-offset:1px}
 .bar.re-clash{box-shadow:0 0 0 2px var(--st-late),0 0 0 4px color-mix(in srgb,var(--st-late) 30%,transparent)}
 .re-rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px}
@@ -840,7 +842,7 @@ function vCal(){
       }
       const t = typeOf(h, r);
       const canNew = can(h.id, 'datphong', 'them');
-      rows += `<div class="cal-row"${nL > 1 ? ` style="height:${nL * RH}px"` : ''}><div class="cal-name${canNew ? ' can-new' : ''}" ${canNew ? `data-act="newBk" data-house="${h.id}" data-room="${r.id}" title="Bấm để đặt phòng ${esc(r.name)}"` : ''}><span class="dot hk-${r.hk}" title="${HK[r.hk]}"></span><div style="min-width:0"><b>${esc(r.name)}${canNew ? '<i class="plus">+</i>' : ''}</b><small>${esc(t ? t.name : '')} · T${r.floor}</small></div></div><div class="track" data-act="calNew" data-house="${h.id}" data-room="${r.id}" style="width:${W}px;${bg}">${gaps}${bars}</div></div>`;
+      rows += `<div class="cal-row"${nL > 1 ? ` style="height:${nL * RH}px"` : ''}><div class="cal-name${canNew ? ' can-new' : ''}" ${canNew ? `data-act="newBk" data-house="${h.id}" data-room="${r.id}" title="Bấm để đặt phòng ${esc(r.name)}"` : ''}><span class="dot hk-${r.hk}" title="${HK[r.hk]}"></span><div style="min-width:0"><b>${esc(r.name)}${canNew ? '<i class="plus">+</i>' : ''}</b><small>${esc(t ? t.name : '')} · T${r.floor}</small></div></div><div class="track" data-act="calNew" data-house="${h.id}" data-room="${r.id}" style="width:${W}px;${bg}">${days > 1 && ui.selCi && ui.selCi.room === r.id ? `<div class="sel-ci" style="left:${(ui.selCi.t - start) / DAY * dayW}px;width:${dayW}px"><span>Nhận</span></div>` : ''}${gaps}${bars}</div></div>`;
     }
   }
   const todayCol = days > 1 && T >= start && T < end ? `<div class="today-col" style="left:${NAMEW + (T - start) / HOUR * pph}px;width:${dayW}px"></div>` : '';
@@ -853,7 +855,10 @@ function vCal(){
   const reBar = ui.re ? `<div class="re-bar"><b>Đang xếp lại phòng — chưa lưu.</b><span>${reN ? `Đã đổi ${reN} lượt.` : 'Kéo thanh lên/xuống (hoặc bấm vào thanh) để chuyển khách sang phòng khác. Tạm thời được trùng.'}</span>`
     + (reC.list.length ? `<span class="red">Còn ${reC.list.length} chỗ trùng: ${reC.list.slice(0, 3).map(x => `P${esc(x.room)} lúc ${fDT(x.t)}`).join(', ')}${reC.list.length > 3 ? '…' : ''}</span>` : reN ? '<span class="okc">Không còn chỗ trùng, bấm Lưu.</span>' : '')
     + `<span class="grow"></span><button class="btn sm" data-act="reCancel">Hủy</button><button class="btn primary sm" data-act="reSave" ${reC.list.length || !reN ? 'disabled' : ''}>Lưu</button></div>` : '';
-  return ui.calFull ? `<div class="calfull">${tools}${reBar}${grid}</div>` : tools + reBar + grid;
+  // Đặt phòng trên lịch bằng 2 lần bấm (người dùng 16/12/2026): đã chọn ngày nhận, chờ bấm ngày trả.
+  const selR = ui.selCi && !ui.re && days > 1 ? RM(H(ui.selCi.house), ui.selCi.room) : null;
+  const selBar = selR ? `<div class="re-bar sel-bar"><b>P${esc(selR.name)} · nhận ${WD[new Date(ui.selCi.t).getDay()]} ${fD(ui.selCi.t)}</b><span>Bấm ô <b>ngày trả phòng</b> cùng hàng. Bấm lại ô này = ở 1 đêm.</span><span class="grow"></span><button class="btn sm" data-act="selCancel">Hủy</button></div>` : '';
+  return ui.calFull ? `<div class="calfull">${tools}${reBar}${selBar}${grid}</div>` : tools + reBar + selBar + grid;
 }
 // Thứ tự phòng trên lịch = thứ tự trong "Cài đặt → Phòng" (người dùng tự xếp bằng nút ↑ ↓, 10/12/2026).
 // Vẫn gom theo loại phòng; nhóm nào có phòng đứng trước trong danh sách thì nhóm đó lên trước.
@@ -1167,7 +1172,7 @@ function confirmBox({ title, html, ok = 'Đồng ý', danger = false, typeText =
 function errBox(id, msg){ const e = $('#' + id); if (!e) return toast(msg, true); e.innerHTML = msg; e.classList.remove('hidden'); }
 
 /* ---- đặt phòng ---- */
-function openBookingForm({ houseId, roomId, ci, bookingId, at, kindIn }){
+function openBookingForm({ houseId, roomId, ci, coDay, bookingId, at, kindIn }){
   const b = bookingId ? S.bookings.find(x => x.id === bookingId) : null;
   let hs = housesWith('datphong', b ? 'sua' : 'them');
   if (b) hs = [H(b.houseId)];
@@ -1177,7 +1182,7 @@ function openBookingForm({ houseId, roomId, ci, bookingId, at, kindIn }){
   const kind = b ? b.kind : (kindIn || (ui.view === 'cal' && ui.calDays === 1 && !ui.calFull ? 'gio' : 'dem'));
   let ci0 = b ? b.ci : (at || ci || (sod(now) === sod(atTime(now, h.ci)) && now < atTime(now, h.ci) ? atTime(now, h.ci) : r10(now + 10*MIN)));
   let co0 = b ? b.co : kind === 'gio' ? ci0 + 2*HOUR : atTime(ci0 + DAY, h.co);
-  if (!b && kind === 'dem' && ci && !at) { ci0 = atTime(ci, h.ci); co0 = atTime(ci + DAY, h.co); }
+  if (!b && kind === 'dem' && ci && !at) { ci0 = atTime(ci, h.ci); co0 = atTime(coDay || ci + DAY, h.co); }
   if (!b && kind === 'quadem' && !at) { ci0 = atTime(ci || ci0, h.onIn); co0 = atTime((ci || ci0) + DAY, h.onOut); }
   modalState = { form:'booking', houseId: h.id, bookingId: b ? b.id : null, priceTouched: !!b, sel: new Set(b ? [b.roomId] : roomId ? [roomId] : []) };
   const showGuest = can(h.id, 'khach', b ? 'sua' : 'them') || can(h.id, 'khach');
@@ -2097,6 +2102,7 @@ document.addEventListener('pointerup', e => {
 /* ====== sự kiện ====== */
 const A = {
   view: d => { if (d.v === 'cal' && ui.view !== 'cal'){ ui.calDays = 3; ui.calStart = sod(Date.now()) - DAY; ui.fullDay = false; ui.pickH = null; }
+    ui.selCi = null;
     if (d.v !== 'cal') ui.re = null;
     ui.view = d.v; if (d.v === 'cal'){ ui.scrollNow = true; if (isPhone()){ ui.calFull = true; ui.fullStart = 0; } } render(); window.scrollTo(0, 0); if (d.v === 'log') loadLogs(); },
   logout: () => { rpc('logout'); TOKEN = ''; saveTok(); S = null; me = null; ui.house = 'all'; saveUI(); render(); },
@@ -2111,12 +2117,23 @@ const A = {
   calMode: d => { ui.calMode = d.m; ui.scrollNow = true; render(); },
   listMove: d => { ui.listDay = sod(ui.listDay + (+d.d) * DAY + 2*HOUR); render(); },
   listToday: () => { ui.listDay = sod(Date.now()); render(); },
+  selCancel: () => { ui.selCi = null; render(); },
   calNew: (d, el, e) => { if (ui.re) return;
     if (!can(d.house, 'datphong', 'them')) return;
     const pph = dayWidth(ui.calDays) / 24, x = e.clientX - el.getBoundingClientRect().left;
     const oneDay = calDaysNow() === 1;
     let t = calStartNow() + x / pph * HOUR;
     if (oneDay) t = Math.floor(t / (30*MIN)) * 30*MIN; else t = sod(t);
+    if (!oneDay){
+      // Lần 1: chọn ngày nhận. Lần 2 (cùng phòng, ngày bằng hoặc sau): ngày trả → mở form điền sẵn.
+      const sc = ui.selCi;
+      if (!sc || sc.room !== d.room || sc.house !== d.house || t < sc.t){ ui.selCi = { house: d.house, room: d.room, t }; return render(); }
+      const h = H(d.house), coDay = t === sc.t ? t + DAY : t, ci = atTime(sc.t, h.ci), co = atTime(coDay, h.co);
+      const cl = conflicts({ id: 'new', roomId: d.room, houseId: d.house, ci, co, status: 'booked', aci: null, aco: null });
+      if (cl.length) return toast(`Trùng lịch: ${cl[0].kind === 'khoa' ? 'khóa phòng' : guestName(cl[0])} (${fDT(span(cl[0])[0])} → ${fDT(span(cl[0])[1])}). Chọn lại ngày khác.`, true);
+      ui.selCi = null; render();
+      return openBookingForm({ houseId: d.house, roomId: d.room, ci: sc.t, coDay, kindIn: 'dem' });
+    }
     openBookingForm({ houseId: d.house, roomId: d.room, ci: oneDay ? null : t });
     if (oneDay){ $('#f-ci').value = toInput(t); $('#f-co').value = toInput(t + 2*HOUR); bookingRefresh(); }
   },
@@ -2397,7 +2414,7 @@ async function refresh(){
   try { savedUI = JSON.parse(localStorage.getItem(UIKEY)); } catch(e){}
   ui = { ...defaultUI(), ...(savedUI || {}), scrollNow: true };
   // Lịch luôn mở ở 3 ngày (người dùng yêu cầu 12/12/2026).
-  ui.calDays = 3; ui.calStart = sod(Date.now()) - DAY; ui.fullDay = false; ui.fullStart = 0; ui.pickH = null; ui.re = null;
+  ui.calDays = 3; ui.calStart = sod(Date.now()) - DAY; ui.fullDay = false; ui.fullStart = 0; ui.pickH = null; ui.re = null; ui.selCi = null;
   applyTheme();
   app.innerHTML = '<div class="empty" style="margin-top:20vh">Đang tải dữ liệu…</div>';
   let local = ''; try { local = localStorage.getItem(TOKKEY) || ''; } catch(e){}
