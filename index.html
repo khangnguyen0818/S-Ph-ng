@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
-<script src="config.js?v=202612162037"></script><title>Sổ Phòng</title></head><body>
+<script src="config.js?v=202612170751"></script><title>Sổ Phòng</title></head><body>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -589,6 +589,7 @@ function roleLine(){
   const parts = myHouses().map(h => roleName(me.perms[h.id]) + ' · ' + h.name);
   return parts.join(' / ') || 'Chưa được cấp nhà nào';
 }
+let calGrowing = false;
 function render(){
   if (!S || !me){ app.innerHTML = BOOT.needsSetup ? vSetup() : vLogin(); return; }
   const sc = $('.cal-scroll'); if (sc && !ui.scrollNow){ ui.calSL = sc.scrollLeft; ui.calST = sc.scrollTop; }
@@ -616,6 +617,13 @@ function render(){
   if (sc2){
     if (ui.scrollNow){ const x = (Date.now() - calStartNow()) / HOUR * (dayWidth(calDaysNow()) / 24) - (ui.calFull ? (ui.fullDay ? dayWidth() / 24 : Math.min(90, dayWidth() * 0.6)) : 140); sc2.scrollLeft = Math.max(0, x); sc2.scrollTop = 0; ui.scrollNow = false; }
     else { sc2.scrollLeft = ui.calSL || 0; sc2.scrollTop = ui.calST || 0; }
+    // Lịch toàn màn hình: kéo gần tới mép phải/trái thì nối thêm 30 ngày, kéo xem được ngày xa (người dùng 17/12/2026).
+    if (ui.calFull && !ui.fullDay) sc2.onscroll = () => {
+      if (calGrowing) return; const dw = dayWidth(), span = ui.fullSpan || FULL_DAYS;
+      if (span >= 800) return;
+      if (sc2.scrollLeft + sc2.clientWidth > sc2.scrollWidth - dw * 4){ calGrowing = true; ui.fullSpan = span + 30; render(); calGrowing = false; }
+      else if (sc2.scrollLeft < dw * 2 && sc2.scrollWidth > sc2.clientWidth){ calGrowing = true; ui.fullStart = fullStart() - 30*DAY; ui.fullSpan = span + 30; const sl = sc2.scrollLeft; render(); const s3 = $('.cal-scroll'); if (s3){ s3.scrollLeft = sl + 30 * dw; ui.calSL = s3.scrollLeft; } calGrowing = false; }
+    };
   }
   saveUI();
 }
@@ -714,7 +722,7 @@ const FULL_DAYS = 35, FULL_ZOOM = [90, 130, 180], FULL_ROWH = 60;
 const FULL_HOUR = [34, 52, 80];
 const fullStart = () => ui.fullDay ? (ui.fullDayStart || sod(Date.now())) : (ui.fullStart || (sod(Date.now()) - 7*DAY));
 const calStartNow = () => ui.calFull ? fullStart() : ui.calStart;
-const calDaysNow = () => ui.calFull ? (ui.fullDay ? 1 : FULL_DAYS) : ui.calDays;
+const calDaysNow = () => ui.calFull ? (ui.fullDay ? 1 : (ui.fullSpan || FULL_DAYS)) : ui.calDays;
 function dayWidth(days){
   if (!ui.calFull) return DAYW[days] || 132;
   const z = ui.calZoom === undefined ? 1 : ui.calZoom;
@@ -2104,7 +2112,7 @@ const A = {
   view: d => { if (d.v === 'cal' && ui.view !== 'cal'){ ui.calDays = 3; ui.calStart = sod(Date.now()) - DAY; ui.fullDay = false; ui.pickH = null; }
     ui.selCi = null;
     if (d.v !== 'cal') ui.re = null;
-    ui.view = d.v; if (d.v === 'cal'){ ui.scrollNow = true; if (isPhone()){ ui.calFull = true; ui.fullStart = 0; } } render(); window.scrollTo(0, 0); if (d.v === 'log') loadLogs(); },
+    ui.view = d.v; if (d.v === 'cal'){ ui.scrollNow = true; if (isPhone()){ ui.calFull = true; ui.fullStart = 0; ui.fullSpan = 0; } } render(); window.scrollTo(0, 0); if (d.v === 'log') loadLogs(); },
   logout: () => { rpc('logout'); TOKEN = ''; saveTok(); S = null; me = null; ui.house = 'all'; saveUI(); render(); },
   theme: () => { ui.theme = ui.theme === '' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'light' : 'dark') : ui.theme === 'dark' ? 'light' : 'dark'; applyTheme(); render(); savePrefs(); },
   close: () => closeModal(),
@@ -2252,9 +2260,9 @@ const A = {
   // dọn phòng
   hk: d => hkOp(d.op, d.h, d.r),
   pickHour: d => { const h = +d.h; ui.pickH = ui.pickH === h ? null : h; const sc = $('.cal-scroll'); if (sc){ ui.calSL = sc.scrollLeft; ui.calST = sc.scrollTop; } render(); },
-  calFull: () => { ui.calFull = !ui.calFull; ui.fullStart = 0; if (ui.calFull){ ui.fullDay = ui.calDays === 1; ui.fullDayStart = ui.calDays === 1 ? ui.calStart : 0; } ui.scrollNow = true; render(); },
-  fullDay: d => { ui.fullDay = d.v === '1'; ui.fullStart = 0; ui.fullDayStart = 0; ui.calDays = ui.fullDay ? 1 : 7; ui.calStart = sod(Date.now()) - (ui.fullDay ? 0 : DAY); ui.scrollNow = true; render(); },
-  fullToday: () => { ui.fullStart = 0; ui.fullDayStart = 0; ui.scrollNow = true; render(); },
+  calFull: () => { ui.calFull = !ui.calFull; ui.fullStart = 0; ui.fullSpan = 0; if (ui.calFull){ ui.fullDay = ui.calDays === 1; ui.fullDayStart = ui.calDays === 1 ? ui.calStart : 0; } ui.scrollNow = true; render(); },
+  fullDay: d => { ui.fullDay = d.v === '1'; ui.fullStart = 0; ui.fullSpan = 0; ui.fullDayStart = 0; ui.calDays = ui.fullDay ? 1 : 7; ui.calStart = sod(Date.now()) - (ui.fullDay ? 0 : DAY); ui.scrollNow = true; render(); },
+  fullToday: () => { ui.fullStart = 0; ui.fullSpan = 0; ui.fullDayStart = 0; ui.scrollNow = true; render(); },
   fullMove: d => {
     if (ui.fullDay){ ui.fullDayStart = fullStart() + (+d.d) * DAY; ui.scrollNow = false; ui.calSL = $('.cal-scroll') ? $('.cal-scroll').scrollLeft : 0; render(); return; }
     const sc = $('.cal-scroll'), sl = sc ? sc.scrollLeft : 0, shift = (+d.d) * 14;
@@ -2414,7 +2422,7 @@ async function refresh(){
   try { savedUI = JSON.parse(localStorage.getItem(UIKEY)); } catch(e){}
   ui = { ...defaultUI(), ...(savedUI || {}), scrollNow: true };
   // Lịch luôn mở ở 3 ngày (người dùng yêu cầu 12/12/2026).
-  ui.calDays = 3; ui.calStart = sod(Date.now()) - DAY; ui.fullDay = false; ui.fullStart = 0; ui.pickH = null; ui.re = null; ui.selCi = null;
+  ui.calDays = 3; ui.calStart = sod(Date.now()) - DAY; ui.fullDay = false; ui.fullStart = 0; ui.fullSpan = 0; ui.pickH = null; ui.re = null; ui.selCi = null;
   applyTheme();
   app.innerHTML = '<div class="empty" style="margin-top:20vh">Đang tải dữ liệu…</div>';
   let local = ''; try { local = localStorage.getItem(TOKKEY) || ''; } catch(e){}
