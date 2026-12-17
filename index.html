@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
-<script src="config.js?v=202612171825"></script><title>Sổ Phòng</title></head><body>
+<script src="config.js?v=202612171833"></script><title>Sổ Phòng</title></head><body>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2137,12 +2137,10 @@ const A = {
       const sc = ui.selCi;
       if (!sc || sc.room !== d.room || sc.house !== d.house || t < sc.t){ ui.selCi = { house: d.house, room: d.room, t }; return render(); }
       const h = H(d.house), coDay = t === sc.t ? t + DAY : t, ci = atTime(sc.t, h.ci), co = atTime(coDay, h.co);
-      const cl = conflicts({ id: 'new', roomId: d.room, houseId: d.house, ci, co, status: 'booked', aci: null, aco: null });
-      // Sửa 17/12/2026: trùng thì vẫn mở form (có thể đặt theo giờ / qua đêm vào giờ trống), chỉ nhắc; form tự chặn khi lưu nếu còn trùng.
+      // Sửa 17/12/2026: trùng thì vẫn mở form (có thể đặt theo giờ / qua đêm vào giờ trống); form tự chặn khi lưu nếu còn trùng.
       ui.selCi = null; render();
-      openBookingForm({ houseId: d.house, roomId: d.room, ci: sc.t, coDay, kindIn: 'dem' });
-      if (cl.length) toast(`Lưu ý: trong khoảng này phòng đã có ${cl[0].kind === 'khoa' ? 'khóa phòng' : guestName(cl[0])} (${fDT(span(cl[0])[0])} → ${fDT(span(cl[0])[1])}). Đổi kiểu thuê hoặc giờ cho khớp chỗ trống.`);
-      return;
+      // Không hiện nhắc trùng (người dùng 17/12/2026: đỡ rối); ô phòng đã ghi "bận", lưu vẫn chặn nếu trùng.
+      return openBookingForm({ houseId: d.house, roomId: d.room, ci: sc.t, coDay, kindIn: 'dem' });
     }
     openBookingForm({ houseId: d.house, roomId: d.room, ci: oneDay ? null : t });
     if (oneDay){ $('#f-ci').value = toInput(t); $('#f-co').value = toInput(t + 2*HOUR); bookingRefresh(); }
