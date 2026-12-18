@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
-<script src="config.js?v=202612180905"></script><title>Sổ Phòng</title></head><body>
+<script src="config.js?v=202612181628"></script><title>Sổ Phòng</title></head><body>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -201,6 +201,11 @@ label.f > input,label.f > select,label.f > textarea{color:var(--ink);font-size:1
 .re-bar .red{color:var(--st-late);font-weight:700} .re-bar .okc{color:var(--st-in);font-weight:700} .re-bar .grow{flex:1}
 .sel-ci{position:absolute;top:3px;bottom:3px;border:2px solid var(--st-in);background:color-mix(in srgb,var(--st-in) 28%,transparent);border-radius:6px;pointer-events:none;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--text);z-index:1}
 .sel-bar{border-color:var(--st-in)}
+.lt-qr{display:flex;justify-content:center;margin:12px auto 0;cursor:pointer}
+.lt-qr svg{width:min(260px,70vw);height:auto;border-radius:8px}
+.lt-big{display:flex;flex-direction:column;align-items:center;padding:18px 12px;text-align:center}
+.lt-big svg{width:min(92vw,520px);height:auto;background:#fff;border-radius:10px}
+.lt-big .lt-name{font-size:22px;font-weight:800;margin-top:12px}
 .bar.re-moved{outline:2px dashed var(--ink);outline-offset:1px}
 .bar.re-clash{box-shadow:0 0 0 2px var(--st-late),0 0 0 4px color-mix(in srgb,var(--st-late) 30%,transparent)}
 .re-rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px}
@@ -401,6 +406,7 @@ const ICON = {
   houses:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 21V9l7-5 7 5v12z"/><path d="M17 21h4V12l-4-3M8 21v-5h4v5"/></svg>',
   users:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17.5 14c2.3 0 3.6 1.5 4 4"/></svg>',
   settings:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+  luutru:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2.5" y="5" width="19" height="14" rx="2"/><circle cx="8.5" cy="11" r="2.2"/><path d="M5.5 16c.6-1.6 1.7-2.4 3-2.4s2.4.8 3 2.4M14 10h4.5M14 13.5h3"/></svg>',
   report:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 21h18"/><rect x="5" y="11" width="3" height="7" rx="1"/><rect x="10.5" y="6" width="3" height="12" rx="1"/><rect x="16" y="13" width="3" height="5" rx="1"/></svg>',
   log:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg>',
 };
@@ -578,6 +584,7 @@ function visibleTabs(){
   if (any('lich')) t.push({ k:'cal', n:'Lịch phòng' });
   if (any('donphong')) t.push({ k:'hk', n:'Dọn phòng' });
   if (any('tien')) t.push({ k:'report', n:'Báo cáo' });
+  if (any('khach')) t.push({ k:'luutru', n:'Lưu trú' });
   if (me.isOwner || any('caidat')) t.push({ k:'houses', n:'Nhà & phòng' });
   if (me.isOwner) t.push({ k:'users', n:'Người dùng' });
   if (me.isOwner || any('caidat')) t.push({ k:'settings', n:'Cài đặt' });
@@ -1172,12 +1179,107 @@ function vReport(){
   <div class="sec-head"><h2>Còn phải thu</h2><span class="muted small">khách trả phòng từ ${fDT(NO_TINH_TU)} ${fDY(NO_TINH_TU)} nhưng chưa thu đủ</span></div>
   <div class="card"><div class="list">${debts.slice(0, 50).map(b => `<div class="li click" data-act="openBk" data-id="${b.id}"><div class="when" style="font-size:14px;min-width:96px">${fDT(b.aco)}</div><span class="rtag">${esc(RM(H(b.houseId), b.roomId)?.name || '?')}</span><div class="main"><b>${esc(guestName(b))}</b><span class="small muted">${multi ? esc(hName(b.houseId)) + ' · ' : ''}tiền phòng ${money(b.price)} · đã thu ${money(paidOf(b))}</span></div><b class="red num">${money(b.price - paidOf(b))}</b></div>`).join('') || '<div class="empty">Không có khoản nào còn nợ.</div>'}</div></div>`;
 }
-const VIEWS = { today: vToday, cal: vCal, hk: vHK, report: vReport, houses: vHouses, users: vUsers, settings: vSettings, log: vLog, none: vNone };
+/* ====== Lưu trú — bước 1 (người dùng 18/12/2026) ======
+   Đọc mã QR trên CCCD (dán ảnh từ Zalo / chọn ảnh / quét camera), giữ nguyên văn nội dung mã,
+   rồi vẽ lại mã QR to để app khai báo lưu trú (máy khác) quét. Chưa lưu gì lên máy chủ. */
+let lt = { raw:'', svg:'', msg:'', busy:false }, ltStream = null, ltTimer = null, ltWake = null;
+async function qrReader(){
+  if ('BarcodeDetector' in window){ try { const f = await BarcodeDetector.getSupportedFormats(); if (f.includes('qr_code')) return { native: new BarcodeDetector({ formats:['qr_code'] }) }; } catch(e){} }
+  return { js: await jsQRLib() };
+}
+async function jsQRLib(){
+  if (!window.jsQR){ try { await loadScript('https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js'); } catch(e){ await loadScript('https://unpkg.com/jsqr@1.4.0/dist/jsQR.js'); } }
+  return window.jsQR;
+}
+async function detectOn(R, cv, x){
+  if (R.native){ try { const r = await R.native.detect(cv); if (r && r[0] && r[0].rawValue) return r[0].rawValue; } catch(e){} return null; }
+  const d = x.getImageData(0, 0, cv.width, cv.height), r = R.js(d.data, cv.width, cv.height, { inversionAttempts:'attemptBoth' });
+  if (!r) return null;
+  try { if (r.binaryData && r.binaryData.length) return new TextDecoder('utf-8', { fatal:true }).decode(new Uint8Array(r.binaryData)); } catch(e){}
+  return r.data;
+}
+// Ảnh cả thẻ: thử cả ảnh rồi các vùng (mã QR nằm góc trên bên phải mặt trước), ở vài cỡ.
+async function decodeImage(img){
+  const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
+  const regions = [[0,0,1,1],[0.4,0,1,0.6],[0.5,0,1,0.5],[0,0,0.6,0.6],[0.2,0.2,1,1],[0,0.4,1,1]];
+  const pass = async R => {
+    for (const [x0, y0, x1, y1] of regions) for (const max of [1400, 900, 600]){
+      const sw = (x1 - x0) * W, sh = (y1 - y0) * H, k = Math.min(1, max / Math.max(sw, sh)), cw = Math.round(sw * k), ch = Math.round(sh * k);
+      if (cw < 80 || ch < 80) continue;
+      const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
+      const x = cv.getContext('2d', { willReadFrequently:true }); x.fillStyle = '#fff'; x.fillRect(0, 0, cw, ch); x.drawImage(img, x0 * W, y0 * H, sw, sh, 0, 0, cw, ch);
+      const raw = await detectOn(R, cv, x); if (raw) return raw;
+    }
+    return null;
+  };
+  const R = await qrReader();
+  return (await pass(R)) || (R.native ? await pass({ js: await jsQRLib() }) : null);
+}
+function parseCccd(raw){
+  const p = String(raw || '').split('|');
+  if (p.length < 5 || !/^\d{9,12}$/.test(p[0].trim())) return null;
+  const d = s => /^\d{8}$/.test(s || '') ? s.slice(0, 2) + '/' + s.slice(2, 4) + '/' + s.slice(4) : (s || '');
+  return { id: p[0].trim(), old: p[1] || '', name: p[2] || '', dob: d(p[3]), sex: p[4] || '', addr: p[5] || '', issued: d(p[6]) };
+}
+async function qrSvg(text){
+  await qrMatrix('x');   // nạp thư viện vẽ mã
+  const q = window.qrcode(0, 'M');
+  if (window.qrcode.stringToBytesFuncs && window.qrcode.stringToBytesFuncs['UTF-8']) window.qrcode.stringToBytes = window.qrcode.stringToBytesFuncs['UTF-8'];
+  q.addData(text, 'Byte'); q.make();
+  const n = q.getModuleCount(), m = 4, N = n + 2 * m; let p = '';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) p += `M${c + m} ${r + m}h1v1h-1z`;
+  return `<svg viewBox="0 0 ${N} ${N}" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges"><rect width="${N}" height="${N}" fill="#fff"/><path d="${p}" fill="#000"/></svg>`;
+}
+async function ltGot(raw){
+  lt.raw = raw; lt.msg = ''; lt.busy = false;
+  try { lt.svg = await qrSvg(raw); } catch(e){ lt.svg = ''; lt.msg = 'Đọc được mã nhưng không vẽ lại được (mất mạng?). Thử lại sau.'; }
+  if (!parseCccd(raw)) lt.msg = 'Mã đọc được không phải mã CCCD. Kiểm tra lại ảnh.';
+  ui.view = 'luutru'; render();
+}
+async function ltFromBlob(blob){
+  if (!blob) return;
+  lt.busy = true; lt.msg = ''; render();
+  const url = URL.createObjectURL(blob), img = new Image();
+  try {
+    await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
+    const raw = await decodeImage(img);
+    if (raw) return ltGot(raw);
+    lt.msg = 'Không đọc được mã QR trong ảnh. Ảnh có thể bị mờ, lóa hoặc thiếu góc có mã QR — nhờ khách chụp lại mặt trước rõ hơn.';
+  } catch(e){ lt.msg = 'Không mở được ảnh này hoặc không tải được phần đọc mã (kiểm tra mạng).'; }
+  finally { URL.revokeObjectURL(url); }
+  lt.busy = false; render();
+}
+function ltStop(){
+  if (ltTimer){ clearTimeout(ltTimer); ltTimer = null; }
+  if (ltStream){ ltStream.getTracks().forEach(t => t.stop()); ltStream = null; }
+  if (ltWake){ try { ltWake.release(); } catch(e){} ltWake = null; }
+}
+function vLuuTru(){
+  const c = lt.raw ? parseCccd(lt.raw) : null;
+  return `<div class="sec-head"><h2>Lưu trú</h2><span class="muted small">Bước 1 · đọc mã QR trên CCCD rồi hiện lại để app khai báo quét</span></div>
+  <div class="card" style="margin-bottom:14px">
+    <div class="row" style="gap:8px;flex-wrap:wrap">
+      <button class="btn primary" data-act="ltPaste">📋 Dán ảnh CCCD</button>
+      <label class="btn" style="cursor:pointer">🖼 Chọn ảnh<input type="file" accept="image/*" data-chg="ltFile" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none"></label>
+      <button class="btn" data-act="ltCam">📷 Quét thẻ</button>
+    </div>
+    <p class="muted small" style="margin:10px 0 0">Trong Zalo: nhấn giữ ảnh CCCD → <b>Sao chép</b>, rồi bấm <b>Dán ảnh CCCD</b>. App chỉ đọc mã QR, không lưu ảnh.</p>
+    ${lt.busy ? '<div class="note" style="margin-top:10px">Đang đọc mã QR…</div>' : ''}
+    ${lt.msg ? `<div class="err" style="margin-top:10px">${esc(lt.msg)}</div>` : ''}
+  </div>
+  ${lt.raw ? `<div class="card">
+    ${c ? `<dl class="kv"><dt>Số CCCD</dt><dd><b>${esc(c.id)}</b></dd><dt>Họ tên</dt><dd><b>${esc(c.name)}</b></dd><dt>Ngày sinh</dt><dd>${esc(c.dob)}</dd><dt>Giới tính</dt><dd>${esc(c.sex)}</dd>${c.addr ? `<dt>Địa chỉ</dt><dd>${esc(c.addr)}</dd>` : ''}</dl>` : ''}
+    ${lt.svg ? `<div class="lt-qr" data-act="ltBig">${lt.svg}</div>
+    <div class="row" style="gap:8px;justify-content:center;margin-top:10px"><button class="btn primary" data-act="ltBig">Hiện to để quét</button><button class="btn" data-act="ltClear">Xóa</button></div>
+    <p class="muted small" style="margin:10px 0 0">Dùng điện thoại khác mở app khai báo → quét CCCD → quét mã này. Tự điền được thông tin là đạt.</p>` : ''}
+  </div>` : ''}`;
+}
+const VIEWS = { today: vToday, cal: vCal, hk: vHK, report: vReport, luutru: vLuuTru, houses: vHouses, users: vUsers, settings: vSettings, log: vLog, none: vNone };
 
 /* ====== hộp thoại ====== */
 let modalState = null;
 function openModal(html, opts = {}){ $('#modal').innerHTML = `<div class="modal-back" data-act="modalBack"><div class="modal ${opts.wide ? 'wide' : ''}" role="dialog" aria-modal="true">${html}</div></div>`; const f = $('#modal [autofocus]') || $('#modal input:not([type=hidden]):not([disabled]), #modal select'); if (f && !opts.nofocus) setTimeout(() => { try { f.focus(); } catch(e){} }, 30); }
-function closeModal(){ $('#modal').innerHTML = ''; modalState = null; }
+function closeModal(){ ltStop(); $('#modal').innerHTML = ''; modalState = null; }
 const mHead = t => `<div class="modal-h"><h2 class="grow">${t}</h2><button class="btn ghost sm" type="button" data-act="close" aria-label="Đóng">✕</button></div>`;
 function confirmBox({ title, html, ok = 'Đồng ý', danger = false, typeText = '' }){
   return new Promise(res => {
@@ -2134,6 +2236,38 @@ const A = {
   listMove: d => { ui.listDay = sod(ui.listDay + (+d.d) * DAY + 2*HOUR); render(); },
   listToday: () => { ui.listDay = sod(Date.now()); render(); },
   selCancel: () => { ui.selCi = null; render(); },
+  // ===== Lưu trú bước 1 =====
+  ltPaste: async () => {
+    if (!navigator.clipboard || !navigator.clipboard.read) return toast('Máy này chưa cho dán ảnh trực tiếp. Hãy dùng “Chọn ảnh”.', true);
+    try {
+      const items = await navigator.clipboard.read();
+      for (const it of items){ const ty = it.types.find(t => t.startsWith('image/')); if (ty) return ltFromBlob(await it.getType(ty)); }
+      toast('Bộ nhớ tạm chưa có ảnh. Trong Zalo nhấn giữ ảnh CCCD → Sao chép, rồi bấm lại.', true);
+    } catch(e){ toast('Chưa dán được ảnh (máy không cho phép). Hãy dùng “Chọn ảnh”.', true); }
+  },
+  ltClear: () => { lt = { raw:'', svg:'', msg:'', busy:false }; render(); },
+  ltBig: async () => {
+    if (!lt.svg) return; const c = parseCccd(lt.raw);
+    openModal(`<div class="lt-big">${lt.svg}${c ? `<div class="lt-name">${esc(c.name)}</div><div class="muted">${esc(c.id)}</div>` : ''}<button class="btn" type="button" data-act="close" style="margin-top:12px">Đóng</button></div>`, { nofocus:true });
+    try { if (navigator.wakeLock) ltWake = await navigator.wakeLock.request('screen'); } catch(e){}
+  },
+  ltCam: async () => {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return toast('Máy này không mở được camera trong app. Hãy dùng “Chọn ảnh”.', true);
+    openModal(`${mHead('Quét mã QR trên CCCD')}<div class="modal-b"><video id="lt-video" playsinline muted autoplay style="width:100%;border-radius:12px;background:#000"></video><p class="muted small">Đưa mã QR (góc trên bên phải mặt trước CCCD) vào giữa khung, giữ yên 1–2 giây.</p></div>`, { nofocus:true });
+    try { ltStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode:'environment', width:{ ideal:1280 } }, audio:false }); }
+    catch(e){ closeModal(); return toast('Không mở được camera. Hãy cho phép app dùng camera, hoặc dùng “Chọn ảnh”.', true); }
+    const v = $('#lt-video'); if (!v){ ltStop(); return; }
+    v.srcObject = ltStream; try { await v.play(); } catch(e){}
+    let R; try { R = await qrReader(); } catch(e){ closeModal(); return toast('Không tải được phần đọc mã (kiểm tra mạng).', true); }
+    const cv = document.createElement('canvas'), x = cv.getContext('2d', { willReadFrequently:true });
+    const tick = async () => {
+      if (!ltStream || !$('#lt-video')) return;
+      if (v.videoWidth){ const k = Math.min(1, 900 / v.videoWidth); cv.width = Math.round(v.videoWidth * k); cv.height = Math.round(v.videoHeight * k); x.drawImage(v, 0, 0, cv.width, cv.height);
+        const raw = await detectOn(R, cv, x); if (raw){ closeModal(); return ltGot(raw); } }
+      ltTimer = setTimeout(tick, 200);
+    };
+    tick();
+  },
   calNew: (d, el, e) => { if (ui.re) return;
     if (!can(d.house, 'datphong', 'them')) return;
     const pph = dayWidth(ui.calDays) / 24, x = e.clientX - el.getBoundingClientRect().left;
@@ -2323,6 +2457,7 @@ document.addEventListener('click', e => {
   f(el.dataset, el, e);
 });
 const CHG = {
+  ltFile: el => { const f = el.files && el.files[0]; el.value = ''; ltFromBlob(f); },
   cdLock: el => { modalState.lock = el.value; drawCodes(); },
   gatePhoto: async el => {
     const f = el.files && el.files[0]; if (!f) return;
@@ -2364,6 +2499,8 @@ const CHG = {
   permAccess: el => { const ms = modalState; if (el.checked) ms.draft[ms.house] = ROLES.letan.p(); else delete ms.draft[ms.house]; drawPerms(); },
   permCell: el => { const p = modalState.draft[modalState.house]; p[el.dataset.m][el.dataset.a] = el.checked; if (el.dataset.a !== 'xem' && el.checked && p[el.dataset.m].xem === false) p[el.dataset.m].xem = true; if (el.dataset.a === 'xem' && !el.checked) Object.keys(p[el.dataset.m]).forEach(a => p[el.dataset.m][a] = false); drawPerms(); },
 };
+// Máy tính: đang ở trang Lưu trú mà bấm Ctrl+V ảnh thì đọc luôn.
+document.addEventListener('paste', e => { if (ui.view !== 'luutru' || !e.clipboardData) return; const f = [...e.clipboardData.files].find(x => x.type.startsWith('image/')); if (f){ e.preventDefault(); ltFromBlob(f); } });
 document.addEventListener('change', e => { const el = e.target.closest('[data-chg]'); if (el && CHG[el.dataset.chg]) CHG[el.dataset.chg](el); });
 let qTimer = null;
 document.addEventListener('input', e => {
