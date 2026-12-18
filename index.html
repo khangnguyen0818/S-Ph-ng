@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
-<script src="config.js?v=202612181751"></script><title>Sổ Phòng</title></head><body>
+<script src="config.js?v=202612182258"></script><title>Sổ Phòng</title></head><body>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1398,11 +1398,11 @@ function vLuuTru(){
     <h3 style="margin-bottom:4px">Kiểm tra lại thông tin</h3>
     ${lt.img ? `<img src="${lt.img}" alt="" class="lt-img" data-act="ltImgBig">` : ''}
     <p class="muted small" style="margin:0 0 10px">${lt.form.id || lt.form.name ? 'App đọc từ chữ in trên thẻ, hay sai dấu ở họ tên. Sửa cho đúng với thẻ' : 'Gõ theo thẻ'} rồi bấm <b>Tạo mã QR</b>.</p>
-    <div class="grid2"><label class="f">Số CCCD<input id="lt-id" inputmode="numeric" maxlength="12" value="${esc(lt.form.id)}" placeholder="12 số"></label>
-    <label class="f">Ngày sinh<input id="lt-dob" inputmode="numeric" maxlength="10" value="${esc(lt.form.dob)}" placeholder="dd/mm/yyyy"></label></div>
-    <label class="f">Họ và tên<input id="lt-name" autocapitalize="characters" value="${esc(lt.form.name)}" placeholder="NGUYỄN VĂN A"></label>
+    <div class="grid2"><label class="f">Số CCCD<input id="lt-id" data-inp="ltF" inputmode="numeric" maxlength="12" value="${esc(lt.form.id)}" placeholder="12 số"></label>
+    <label class="f">Ngày sinh<input id="lt-dob" data-inp="ltDob" inputmode="numeric" maxlength="10" value="${esc(lt.form.dob)}" placeholder="dd/mm/yyyy"></label></div>
+    <label class="f">Họ và tên<input id="lt-name" data-inp="ltF" autocapitalize="characters" value="${esc(lt.form.name)}" placeholder="NGUYỄN VĂN A"></label>
     <div class="f">Giới tính<div class="row" style="gap:8px;margin-top:4px">${['Nam', 'Nữ'].map(s => `<button type="button" class="btn ${lt.form.sex === s ? 'primary' : ''}" data-act="ltSex" data-v="${s}">${s}</button>`).join('')}</div></div>
-    <label class="f">Nơi thường trú (không bắt buộc)<input id="lt-addr" value="${esc(lt.form.addr)}"></label>
+    <label class="f">Nơi thường trú (không bắt buộc)<input id="lt-addr" data-inp="ltF" value="${esc(lt.form.addr)}"></label>
     <div class="row" style="gap:8px;margin-top:12px"><button class="btn primary" data-act="ltMake">Tạo mã QR</button><button class="btn" data-act="ltClear">Xóa</button></div>
   </div>` : ''}
   ${lt.raw ? `<div class="card">
@@ -2658,6 +2658,9 @@ document.addEventListener('input', e => {
   const el = e.target;
   // Tên khách: tự viết hoa chữ cái đầu mỗi từ (người dùng 18/12/2026).
   if (el.dataset.inp === 'capName'){ const v = el.value, nv = v.replace(/(^|\s)(\p{Ll})/gu, (m, s, ch) => s + ch.toUpperCase()); if (nv !== v){ const p = el.selectionStart; el.value = nv; try { el.setSelectionRange(p, p); } catch(_){} } }
+  // Lưu trú: ngày sinh tự thêm dấu "/" (bàn phím số không có "/"), và giữ chữ đang gõ phòng khi app vẽ lại.
+  if (el.dataset.inp === 'ltDob'){ const d = el.value.replace(/\D/g, '').slice(0, 8), nv = d.length > 4 ? d.slice(0, 2) + '/' + d.slice(2, 4) + '/' + d.slice(4) : d.length > 2 ? d.slice(0, 2) + '/' + d.slice(2) : d; if (nv !== el.value) el.value = nv; }
+  if (el.dataset.inp === 'ltDob' || el.dataset.inp === 'ltF') ltReadForm();
   if (el.dataset.inp === 'calQ'){ clearTimeout(qTimer); qTimer = setTimeout(() => { ui.q = el.value; const pos = el.selectionStart; render(); const n = $('#calQ'); if (n){ n.focus(); try { n.setSelectionRange(pos, pos); } catch(_){} } }, 250); }
   if (el.dataset.inp === 'fPrice') bookingRefresh();
   if (el.dataset.inp === 'fDep') depInfo();
@@ -2710,10 +2713,12 @@ function applyTheme(){ if (ui.theme) document.documentElement.setAttribute('data
 
 /* ====== khởi động ====== */
 async function refresh(){
-  if (!TOKEN || !S || busy || drag || $('#modal').childElementCount || document.visibilityState !== 'visible' || (document.activeElement && document.activeElement.id === 'calQ')) return;
+  // Đang gõ vào ô nào đó thì không tải lại/vẽ lại (vẽ lại sẽ làm mất chữ đang gõ và đóng bàn phím).
+  const typing = () => { const a = document.activeElement; return !!(a && a.matches && a.matches('input, textarea, select')); };
+  if (!TOKEN || !S || busy || drag || $('#modal').childElementCount || document.visibilityState !== 'visible' || typing()) return;
   const r = await rpc('getData');
   if (r.auth){ signOut(r.err); return; }
-  if (r.data && !busy && !drag && !$('#modal').childElementCount){ applyData(r.data); render(); }
+  if (r.data){ applyData(r.data); if (!busy && !drag && !$('#modal').childElementCount && !typing()) render(); }
 }
 (async () => {
   let savedUI = null;
