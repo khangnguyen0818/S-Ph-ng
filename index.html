@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
-<script src="config.js?v=202612180821"></script><title>Sổ Phòng</title></head><body>
+<script src="config.js?v=202612180905"></script><title>Sổ Phòng</title></head><body>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -589,6 +589,14 @@ function roleLine(){
   const parts = myHouses().map(h => roleName(me.perms[h.id]) + ' · ' + h.name);
   return parts.join(' / ') || 'Chưa được cấp nhà nào';
 }
+// Ô nhập (người dùng 18/12/2026): bấm vào thì cuộn lên trên bàn phím; ô số có sẵn giá trị thì chọn hết để gõ đè luôn, không phải xóa.
+document.addEventListener('focusin', e => {
+  const el = e.target; if (!el.matches || !el.matches('input, textarea, select')) return;
+  if (el.type === 'number' || el.inputMode === 'numeric'){ setTimeout(() => { try { el.select(); } catch(_){} }, 0); }
+  const go = () => { try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch(_){ el.scrollIntoView(); } };
+  setTimeout(go, 300); setTimeout(go, 700);
+});
+if (window.visualViewport) visualViewport.addEventListener('resize', () => { const el = document.activeElement; if (el && el.matches && el.matches('input, textarea')) setTimeout(() => el.scrollIntoView({ block: 'center' }), 50); });
 let calGrowing = false;
 function render(){
   if (!S || !me){ app.innerHTML = BOOT.needsSetup ? vSetup() : vLogin(); return; }
@@ -1207,10 +1215,10 @@ function openBookingForm({ houseId, roomId, ci, coDay, bookingId, at, kindIn }){
      <div id="rp" class="rp hidden"></div>
      ${inh || done ? `<div class="grid2"><label class="f">Giờ nhận thực tế (khách đến sớm/trễ thì sửa ở đây)<input type="datetime-local" id="f-aci" data-chg="fTime" value="${toInput(b.aci)}" required></label>${done ? `<label class="f">Giờ trả thực tế<input type="datetime-local" id="f-aco" data-chg="fTime" value="${toInput(b.aco)}" required></label>` : `<div class="note">Khách ở thêm: sửa “Giờ trả phòng” ở trên hoặc bấm “Gia hạn”.</div>`}</div><div class="small muted" id="f-diff"></div>` : ''}
      <div class="f" style="gap:6px"><span class="small muted" style="font-weight:500">${b ? 'Phòng' : 'Chọn phòng (chọn nhiều phòng để đặt cho đoàn)'}</span><div class="checks" id="f-rooms"></div></div>
-     ${showGuest ? `<div class="grid2"><label class="f">Tên khách<input id="f-name" maxlength="60" value="${esc(b ? b.guest.name : '')}" ${b && !can(h.id, 'khach', 'sua') ? 'disabled' : ''}></label><label class="f">Số điện thoại<input id="f-phone" inputmode="tel" maxlength="20" value="${esc(b ? b.guest.phone : '')}" ${b && !can(h.id, 'khach', 'sua') ? 'disabled' : ''}></label></div>` : ''}
+     ${showGuest ? `<div class="grid2"><label class="f">Tên khách<input id="f-name" maxlength="60" autocapitalize="words" data-inp="capName" value="${esc(b ? b.guest.name : '')}" ${b && !can(h.id, 'khach', 'sua') ? 'disabled' : ''}></label><label class="f">Số điện thoại<input id="f-phone" inputmode="tel" maxlength="20" value="${esc(b ? b.guest.phone : '')}" ${b && !can(h.id, 'khach', 'sua') ? 'disabled' : ''}></label></div>` : ''}
      <div class="grid3">
-       <label class="f">Người lớn<input type="number" id="f-adults" min="1" max="20" value="${b ? b.guest.adults : 2}"></label>
-       <label class="f">Trẻ em<input type="number" id="f-children" min="0" max="20" value="${b ? b.guest.children : 0}"></label>
+       <label class="f">Người lớn<input type="number" id="f-adults" min="1" max="20" inputmode="numeric" placeholder="2" value="${b ? b.guest.adults : ''}"></label>
+       <label class="f">Trẻ em<input type="number" id="f-children" min="0" max="20" inputmode="numeric" placeholder="0" value="${b && b.guest.children ? b.guest.children : ''}"></label>
      </div>
      <div class="f"><span>Nguồn đặt</span><div class="srcpick">${SOURCES.map(s => `<label class="srcopt"><input type="radio" name="f-source" value="${s}" ${(b ? b.source : 'Trực tiếp') === s ? 'checked' : ''}>${srcBadge(s)}<span>${s}</span></label>`).join('')}</div></div>
      <label class="f">Mã đặt phòng của OTA (nếu có, nhập tay)<input id="f-ota" maxlength="40" value="${esc(b ? b.otaCode : '')}"></label>
@@ -1338,7 +1346,7 @@ function saveBooking(){
   // Đơn mới chưa có tên khách: nhắc một lần, bấm Lưu lần nữa mới lưu thành "Khách lẻ".
   const nm = $('#f-name');
   if (!b && nm && !nm.disabled && !nm.value.trim() && !ms.noNameOk){ ms.noNameOk = true; nm.focus(); return errBox('f-err', 'Chưa có <b>tên khách</b>. Nhập tên rồi bấm lưu, hoặc bấm lưu lần nữa để lưu là "Khách lẻ".'); }
-  const pl = { id: b ? b.id : '', houseId: h.id, rooms, kind, ci, co, aci: f.aci, aco: f.aco, adults: +v('f-adults') || 1, children: +v('f-children') || 0,
+  const pl = { id: b ? b.id : '', houseId: h.id, rooms, kind, ci, co, aci: f.aci, aco: f.aco, adults: +v('f-adults') || 2, children: +v('f-children') || 0,
     source: (document.querySelector('input[name="f-source"]:checked') || {}).value || 'Trực tiếp', otaCode: (v('f-ota') || '').trim(), note: (v('f-note') || '').trim() };
   if ($('#f-name') && !$('#f-name').disabled){ pl.guestName = v('f-name').trim(); pl.guestPhone = v('f-phone').trim(); }
   if ($('#f-price') && !$('#f-price').disabled){ pl.price = +v('f-price') || 0; pl.deposit = +v('f-deposit') || 0; pl.depMethod = $('#f-depmethod') ? v('f-depmethod') : 'Chuyển khoản'; }
@@ -1486,7 +1494,7 @@ function openCheckout(id){
     <label class="f">Giờ trả thực tế (mặc định là bây giờ, sửa được)<input type="datetime-local" id="co-at" data-chg="coCalc" value="${toInput(now)}" required></label>
     <div class="small muted" id="co-diff"></div>
     ${showM ? `<div class="grid2"><label class="f">Tiền phòng (tự nhập, cộng phụ thu trả muộn nếu có)<input type="number" id="co-price" data-inp="coCalc" min="0" step="1000" value="${b.price}" ${canP ? '' : 'disabled'}></label><div class="money" style="align-self:end"><span>Đã thu (cọc + thanh toán)</span><span>${money(paid)}</span><span class="tot">Còn phải thu</span><span class="tot red" id="co-remain"></span></div></div>
-      ${canPay ? `<div class="grid2"><label class="f">Thu ngay (tự nhập)<input type="number" id="co-amt" min="0" step="1000" value="0"></label><label class="f">Cách trả<select id="co-method">${payOpts(b)}</select></label></div>` : ''}` : ''}
+      ${canPay ? `<div class="grid2"><label class="f">Thu ngay (tự nhập)<input type="number" id="co-amt" min="0" step="1000" inputmode="numeric" placeholder="0" value=""></label><label class="f">Cách trả<select id="co-method">${payOpts(b)}</select></label></div>` : ''}` : ''}
     <div class="note">Sau khi trả phòng, phòng ${esc(r.name)} tự chuyển sang <b class="hk-ban">Bẩn</b> và hiện trong danh sách dọn phòng.</div>
     <div class="err hidden" id="co-err"></div>
   </div><div class="modal-f"><button class="btn" type="button" data-act="close">Thôi</button><button class="btn primary" type="submit">Trả phòng</button></div></form>`);
@@ -1522,7 +1530,7 @@ function openExtend(id){
     ${nextB ? `<div class="note">Khách tiếp theo ${nextB.kind === 'khoa' ? '(khóa phòng)' : esc(guestName(nextB))} nhận phòng ${esc(r.name)} lúc <b>${fDT(span(nextB)[0])}</b>. Chỉ gia hạn được đến trước giờ đó, hoặc chuyển khách sang phòng khác bằng “Sửa / đổi phòng”.</div>` : ''}
     <div class="f"><span>Thêm nhanh</span><div class="row"><button type="button" class="btn sm" data-act="extQuick" data-h="1">+1 giờ</button><button type="button" class="btn sm" data-act="extQuick" data-h="2">+2 giờ</button><button type="button" class="btn sm" data-act="extQuick" data-h="3">+3 giờ</button><button type="button" class="btn sm" data-act="extQuick" data-h="night">+1 đêm</button></div></div>
     <label class="f">Giờ trả mới<input type="datetime-local" id="ex-co" data-chg="exCo" value="${toInput(b.co + Math.max(1, Math.ceil((Date.now() - b.co) / HOUR)) * HOUR)}" required></label>
-    ${canPrice ? `<div class="grid2"><label class="f">Tiền thu thêm<input type="number" id="ex-extra" min="0" step="1000" data-inp="exPay" value="0" inputmode="numeric"></label>
+    ${canPrice ? `<div class="grid2"><label class="f">Tiền thu thêm<input type="number" id="ex-extra" min="0" step="1000" data-inp="exPay" value="" placeholder="0" inputmode="numeric"></label>
       ${can(h.id, 'tien', 'them') ? `<label class="f">Cách trả<select id="ex-method">${payOpts(b)}</select></label>` : ''}</div>
       ${can(h.id, 'tien', 'them') ? `<label class="row small" style="margin:-4px 0 4px"><input type="checkbox" id="ex-later" data-chg="exPay"> Khách chưa trả, thu sau (khi trả phòng)</label>` : ''}
       <div class="small muted" id="ex-paynote" style="margin:0 0 8px"></div>` : ''}
@@ -2360,6 +2368,8 @@ document.addEventListener('change', e => { const el = e.target.closest('[data-ch
 let qTimer = null;
 document.addEventListener('input', e => {
   const el = e.target;
+  // Tên khách: tự viết hoa chữ cái đầu mỗi từ (người dùng 18/12/2026).
+  if (el.dataset.inp === 'capName'){ const v = el.value, nv = v.replace(/(^|\s)(\p{Ll})/gu, (m, s, ch) => s + ch.toUpperCase()); if (nv !== v){ const p = el.selectionStart; el.value = nv; try { el.setSelectionRange(p, p); } catch(_){} } }
   if (el.dataset.inp === 'calQ'){ clearTimeout(qTimer); qTimer = setTimeout(() => { ui.q = el.value; const pos = el.selectionStart; render(); const n = $('#calQ'); if (n){ n.focus(); try { n.setSelectionRange(pos, pos); } catch(_){} } }, 250); }
   if (el.dataset.inp === 'fPrice') bookingRefresh();
   if (el.dataset.inp === 'fDep') depInfo();
