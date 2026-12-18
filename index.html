@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
-<script src="config.js?v=202612190058"></script><title>Sổ Phòng</title></head><body>
+<script src="config.js?v=202612190102"></script><title>Sổ Phòng</title></head><body>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1437,8 +1437,8 @@ function ltBkHtml(b){
   const canAdd = can(h.id, 'khach', 'them'), canEd = can(h.id, 'khach', 'sua'), canDel = can(h.id, 'khach', 'xoa');
   if (ltEdit && ltEdit.bid === b.id) return ltFormHtml();
   const head = `<div class="row" style="align-items:center;gap:8px"><h3 style="margin:0">Khách lưu trú</h3>${need ? ltStatus(b) : '<span class="muted small">khách theo giờ: không bắt buộc</span>'}</div>`;
-  if (!gs) return head + '<div class="muted small" style="margin-top:6px">Đang tải danh sách khách…</div>';
-  const rows = gs.map(g => `<div class="li lt-g">
+  // Người dùng 19/12/2026: nút Dán / Quét phải hiện ngay, không chờ tải danh sách khách từ máy chủ
+  const rows = !gs ? '<div class="muted small">Đang tải danh sách khách đã lưu…</div>' : gs.map(g => `<div class="li lt-g">
       <div class="main"><b>${esc(g.name)}</b><span class="small muted">${g.kind === 'passport' ? 'Hộ chiếu ' + esc(g.idNo) + ' · ' + esc(g.nat) : 'CCCD ' + esc(g.idNo)} · ${esc(g.dob)} · ${esc(g.sex)}${g.declared ? ' · <span class="lt-okt">✓ đã khai</span>' : ''}</span></div>
       <button class="btn sm primary" data-act="gShow" data-b="${b.id}" data-id="${g.id}">${g.kind === 'passport' ? 'Xem' : 'Mã QR'}</button>
       ${canEd ? `<button class="btn sm" data-act="gEdit" data-b="${b.id}" data-id="${g.id}">Sửa</button>` : ''}
@@ -1835,7 +1835,8 @@ function openBooking(id){
   }
   const showG = can(h.id, 'khach'), showM = can(h.id, 'tien'), canE = can(h.id, 'datphong', 'sua'), canX = can(h.id, 'datphong', 'xoa'), canPay = can(h.id, 'tien', 'them');
   if (ltEdit && ltEdit.bid !== b.id) ltEdit = null; ltDelArm = null;
-  if (showG) setTimeout(() => { if (!GU[b.id]) loadGuests([b.id]).then(() => ltRefresh(b.id)); }, 0);
+  // Đơn chưa có khách nào (bộ đếm = 0) thì khỏi hỏi máy chủ; danh sách đã tải mà lệch bộ đếm (máy khác vừa thêm) thì tải lại
+  if (showG){ const n = ltCnt(b).n; if (!n) GU[b.id] = []; else if (!GU[b.id] || GU[b.id].length !== n) { delete GU[b.id]; setTimeout(() => loadGuests([b.id]).then(() => ltRefresh(b.id)), 0); } }
   const paid = paidOf(b), remain = b.price - paid;
   const early = b.aci && b.aci < b.ci - 15*MIN ? `Nhận sớm ${dur(b.ci - b.aci)}` : '';
   const late = b.aco && b.aco > b.co + 15*MIN ? `Trả muộn ${dur(b.aco - b.co)}` : overdue(b) ? `Đang quá giờ trả ${dur(now - b.co)}` : '';
