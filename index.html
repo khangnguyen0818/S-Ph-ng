@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
-<script src="config.js?v=202612182258"></script><title>Sổ Phòng</title></head><body>
+<script src="config.js?v=202612182310"></script><title>Sổ Phòng</title></head><body>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1180,10 +1180,13 @@ function vReport(){
   <div class="sec-head"><h2>Còn phải thu</h2><span class="muted small">khách trả phòng từ ${fDT(NO_TINH_TU)} ${fDY(NO_TINH_TU)} nhưng chưa thu đủ</span></div>
   <div class="card"><div class="list">${debts.slice(0, 50).map(b => `<div class="li click" data-act="openBk" data-id="${b.id}"><div class="when" style="font-size:14px;min-width:96px">${fDT(b.aco)}</div><span class="rtag">${esc(RM(H(b.houseId), b.roomId)?.name || '?')}</span><div class="main"><b>${esc(guestName(b))}</b><span class="small muted">${multi ? esc(hName(b.houseId)) + ' · ' : ''}tiền phòng ${money(b.price)} · đã thu ${money(paidOf(b))}</span></div><b class="red num">${money(b.price - paidOf(b))}</b></div>`).join('') || '<div class="empty">Không có khoản nào còn nợ.</div>'}</div></div>`;
 }
-/* ====== Lưu trú — bước 1 (người dùng 18/12/2026) ======
-   Đọc mã QR trên CCCD (dán ảnh từ Zalo / chọn ảnh / quét camera), giữ nguyên văn nội dung mã,
-   rồi vẽ lại mã QR to để app khai báo lưu trú (máy khác) quét. Chưa lưu gì lên máy chủ. */
-let lt = { raw:'', svg:'', msg:'', busy:false, form:null, src:'' }, ltStream = null, ltTimer = null, ltWake = null;
+/* ====== Lưu trú (người dùng 18/12/2026) ======
+   Ảnh CCCD khách gửi qua Zalo phần lớn bị mờ → không đọc được mã QR trên ảnh. Cách chốt:
+   lễ tân dùng Google Lens / chọn chữ trên iPhone để sao chép CHỮ trên ảnh, dán vào đây →
+   app lọc ra số CCCD, họ tên, ngày sinh, giới tính, nơi thường trú → tự tạo mã QR cùng mẫu
+   mã CCCD (app khai báo đã nhận mã này, người dùng thử 18/12/2026) để máy khác quét.
+   Còn nút Quét thẻ (camera) cho khách đưa thẻ thật tại quầy: giữ nguyên mã gốc. Chưa lưu gì lên máy chủ. */
+let lt = { raw:'', svg:'', msg:'', form:null, src:'', text:'' }, ltStream = null, ltTimer = null, ltWake = null, ltRegenT = null;
 async function qrReader(){
   if ('BarcodeDetector' in window){ try { const f = await BarcodeDetector.getSupportedFormats(); if (f.includes('qr_code')) return { native: new BarcodeDetector({ formats:['qr_code'] }) }; } catch(e){} }
   return { js: await jsQRLib() };
@@ -1198,23 +1201,6 @@ async function detectOn(R, cv, x){
   if (!r) return null;
   try { if (r.binaryData && r.binaryData.length) return new TextDecoder('utf-8', { fatal:true }).decode(new Uint8Array(r.binaryData)); } catch(e){}
   return r.data;
-}
-// Ảnh cả thẻ: thử cả ảnh rồi các vùng (mã QR nằm góc trên bên phải mặt trước), ở vài cỡ.
-async function decodeImage(img){
-  const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
-  const regions = [[0,0,1,1],[0.4,0,1,0.6],[0.5,0,1,0.5],[0,0,0.6,0.6],[0.2,0.2,1,1],[0,0.4,1,1]];
-  const pass = async R => {
-    for (const [x0, y0, x1, y1] of regions) for (const max of [1400, 900, 600]){
-      const sw = (x1 - x0) * W, sh = (y1 - y0) * H, k = Math.min(1, max / Math.max(sw, sh)), cw = Math.round(sw * k), ch = Math.round(sh * k);
-      if (cw < 80 || ch < 80) continue;
-      const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
-      const x = cv.getContext('2d', { willReadFrequently:true }); x.fillStyle = '#fff'; x.fillRect(0, 0, cw, ch); x.drawImage(img, x0 * W, y0 * H, sw, sh, 0, 0, cw, ch);
-      const raw = await detectOn(R, cv, x); if (raw) return raw;
-    }
-    return null;
-  };
-  const R = await qrReader();
-  return (await pass(R)) || (R.native ? await pass({ js: await jsQRLib() }) : null);
 }
 function parseCccd(raw){
   const p = String(raw || '').split('|');
@@ -1231,186 +1217,212 @@ async function qrSvg(text){
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) p += `M${c + m} ${r + m}h1v1h-1z`;
   return `<svg viewBox="0 0 ${N} ${N}" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges"><rect width="${N}" height="${N}" fill="#fff"/><path d="${p}" fill="#000"/></svg>`;
 }
-/* Lưu trú — đọc chữ in trên thẻ khi mã QR quá mờ (người dùng 18/12/2026).
-   Ảnh CCCD gửi qua Zalo bị nén còn ~960px: mã QR chỉ còn ~2 điểm ảnh/ô nên không đọc được,
-   nhưng chữ in vẫn rõ → đọc chữ (Tesseract, tải khi cần), cho người dùng sửa, rồi tạo mã QR cùng mẫu CCCD. */
-let ltWorker = null;
-async function tessLib(){
-  if (!window.Tesseract){ try { await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'); } catch(e){ await loadScript('https://unpkg.com/tesseract.js@5.1.1/dist/tesseract.min.js'); } }
-  return window.Tesseract;
+
+/* ---- Lọc chữ CCCD ----
+   Hiểu 3 mẫu thẻ: CCCD gắn chip (2021), Căn cước (2024), CCCD mã vạch (2016), cả mặt sau (dòng MRZ).
+   Google Lens có lúc trả nhãn và giá trị cùng dòng, có lúc tách nhãn một khối, giá trị một khối → mỗi ô
+   đều có cách tìm theo nhãn trước, không thấy thì tìm theo hình dạng (12 số; ngày sớm nhất; dòng IN HOA…). */
+const noMark1 = ch => ch === 'đ' || ch === 'Đ' ? 'd' : ch.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().charAt(0) || ch;
+const noMark = s => [...String(s)].map(noMark1).join('');   // giữ nguyên độ dài để cắt chuỗi gốc theo vị trí
+const LT_LBL = {
+  id:   /so dinh danh( ca nhan)?|personal identification( number)?|(?:^|[^a-z])(?:so|no)\s*[\/:.]/,
+  name: /ho,? (?:va|chu dem va) ten( khai sinh)?|full name|surname(, middle name and given name)?|given name/,
+  dob:  /ngay,? (?:thang,? )?(?:nam )?sinh|date of birth/,
+  sex:  /gioi tinh|(?:^|[^a-z])sex(?![a-z])/,
+  nat:  /quoc tich|nationality/,
+  orig: /que quan|place of origin|noi dang ky khai sinh|place of birth/,
+  addr: /noi (?:thuong|cu) tru|place of residence/,
+  exp:  /co gia tri( den)?|gia tri den|date of expiry|(?:ngay,? thang,? nam )?het han/,
+  iss:  /ngay,? thang,? nam cap|ngay cap|date of issue|cuc truong|director general/,
+};
+const LT_ANY = new RegExp(Object.values(LT_LBL).map(r => r.source).join('|'), 'g');
+const LT_STOP = /cong hoa|doc lap|socialist|independence|can cuoc|citizen|identity|viet ?nam|bo cong an|ministry|canh sat|police|dac diem|personal identification|ngon tro|finger/;
+function ltLines(text){
+  const L = String(text || '').normalize('NFC').replace(/\r/g, '').split('\n').map(s => s.replace(/[\t ]+/g, ' ').trim()).filter(Boolean);
+  return { L, N: L.map(noMark) };
 }
-async function ocrWorker(){
-  if (!ltWorker){ const T = await tessLib(); ltWorker = await T.createWorker('vie'); }
-  return ltWorker;
+// Phần chữ sau nhãn (bỏ cả nhãn tiếng Anh "/ Full name:"), cắt đến nhãn kế tiếp trên cùng dòng
+function ltAfter(L, N, i, re){
+  const g = new RegExp(re.source, 'g'); let m, end = -1;
+  while ((m = g.exec(N[i]))) end = m.index + m[0].length;
+  if (end < 0) return '';
+  let s = end;
+  const tail = N[i].slice(s), lead = tail.match(/^[\s\/|:.,\-]*/)[0].length; s += lead;
+  // nhãn tiếng Anh ngay sau nhãn tiếng Việt
+  const en = N[i].slice(s).match(/^(full name|surname, middle name and given name|date of birth|sex|nationality|place of origin|place of residence|place of birth|personal identification number|no)\s*[:.]?\s*/);
+  if (en) s += en[0].length;
+  const rest = N[i].slice(s); LT_ANY.lastIndex = 0; const nx = LT_ANY.exec(rest);
+  return L[i].slice(s, nx ? s + nx.index : undefined).replace(/^[\s:.,\/|\-]+|[\s:,\/|\-]+$/g, '');
 }
-function rotCanvas(img, deg){
-  const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
-  const k = Math.min(2, 2000 / Math.max(W, H)), w = Math.round(W * k), h = Math.round(H * k);
-  const side = deg % 180 !== 0, cv = document.createElement('canvas');
-  cv.width = side ? h : w; cv.height = side ? w : h;
-  const x = cv.getContext('2d'); x.imageSmoothingQuality = 'high';
-  x.translate(cv.width / 2, cv.height / 2); x.rotate(deg * Math.PI / 180); x.drawImage(img, -w / 2, -h / 2, w, h);
-  return cv;
+const ltIsLabel = n => { LT_ANY.lastIndex = 0; return LT_ANY.test(n); };
+const ltNameLike = s => { const t = s.replace(/\s+/g, ' ').trim(), w = t.split(' ');
+  return /^[\p{Lu} ]+$/u.test(t) && w.length >= 2 && w.length <= 7 && w.every(x => x.length <= 8) && !LT_STOP.test(noMark(t)); };
+function ltDate(s){
+  const m = String(s).match(/(?:^|\D)(\d{1,2})\s*[\/\-.]\s*(\d{1,2})\s*[\/\-.]\s*((?:19|20)\d{2})(?!\d)/);
+  if (!m) return '';
+  const d = +m[1], mo = +m[2], y = +m[3];
+  return d >= 1 && d <= 31 && mo >= 1 && mo <= 12 ? String(d).padStart(2, '0') + '/' + String(mo).padStart(2, '0') + '/' + y : '';
 }
-const noMark = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
-function parseCardText(text){
-  const L = String(text || '').split(/\n+/).map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean), N = L.map(noMark);
-  const f = { id:'', name:'', dob:'', sex:'', addr:'' };
-  // Số CCCD: 12 chữ số (OCR hay chèn khoảng trắng, đọc O thành 0…)
-  const iNo = N.findIndex(s => /(^|\W)(so|no)\b.*\d{4}/.test(s));
-  for (const s of (iNo >= 0 ? [L[iNo]] : []).concat(L)){ const m = s.match(/[\dOoDIl|!SsBZzgq ]{12,24}/g) || []; const hit = m.filter(x => (x.match(/\d/g) || []).length >= 8).map(ocrDigits).find(d => d.length === 12); if (hit){ f.id = hit; break; } }
-  if (!f.id && iNo >= 0){ const d = ocrDigits((L[iNo].match(/[\dOoDIl|!SsBZzgq ]{6,}/g) || []).sort((a, b) => b.length - a.length)[0] || ''); if (d.length >= 9) f.idPart = d; }
-  // Ngày sinh: ngày trên dòng có "sinh/birth"; không thì ngày đầu tiên không phải "có giá trị đến"
-  const dateIn = s => { const m = s.match(/(\d{1,2})\s*[\/\-.]\s*(\d{1,2})\s*[\/\-.]\s*(\d{4})/); return m ? m[1].padStart(2, '0') + '/' + m[2].padStart(2, '0') + '/' + m[3] : ''; };
-  const iB = N.findIndex(s => /sinh|birth/.test(s));
-  if (iB >= 0) f.dob = dateIn(L[iB]) || (L[iB + 1] ? dateIn(L[iB + 1]) : '');
-  if (!f.dob){ const k = L.findIndex((s, i) => dateIn(s) && !/gia tri|expir|den/.test(N[i])); if (k >= 0) f.dob = dateIn(L[k]); }
-  // Giới tính
-  const iS = N.findIndex(s => /gioi tinh|sex/.test(s));
-  const sx = (iS >= 0 ? N[iS] : N.join(' ')).replace(/viet nam/g, '');
-  const tok = (sx.match(/sex\W*([a-z]{1,4})/) || sx.match(/tinh\W*(?:s?ex\W*)?([a-z]{1,4})/) || [])[1] || '';
-  if (/^nu$/.test(tok) || (/^n/.test(tok) && !/^na/.test(tok))) f.sex = 'Nữ'; else if (/^na/.test(tok) || (!tok && /\bnam\b/.test(sx))) f.sex = 'Nam';
-  // Họ tên: dòng sau "Họ và tên / Full name", chữ in hoa
-  const iN = N.findIndex(s => /ho.{0,8}ten|full ?name/.test(s));
-  const clean = s => s.replace(/[^A-Za-zÀ-ỹĐđ ]/g, ' ').replace(/\s+/g, ' ').trim();
-  if (iN >= 0){
-    const after = clean(L[iN].replace(/.*(name|ten)\s*[:.]?/i, ''));
-    const cand = [after].concat(L.slice(iN + 1, iN + 3).map(clean)).find(s => s.length >= 4 && s === s.toUpperCase() && /[A-ZÀ-Ỹ]/.test(s));
-    if (cand) f.name = cand.toUpperCase();
+const ltDateKey = s => s ? s.slice(6) + s.slice(3, 5) + s.slice(0, 2) : '';
+function parseIdText(text){
+  const { L, N } = ltLines(text), f = { id:'', name:'', dob:'', sex:'', addr:'' };
+  const find = re => N.findIndex(n => re.test(n));
+  const flat = L.join('\n');
+  // MRZ mặt sau (dự phòng): IDVNM<số thẻ 9><kiểm 1><số CCCD 12>… / YYMMDD<k>M|F… / HO<<TEN<DEM
+  const mz = flat.replace(/ /g, '').toUpperCase();
+  const mrzId = (mz.match(/IDVNM[0-9A-Z<]{10}(\d{12})/) || [])[1] || '';
+  const mrz2 = mz.match(/(?:^|\n)(\d{2})(\d{2})(\d{2})\d([MF])\d{6}/);
+  const mrzName = (mz.match(/(?:^|\n)([A-Z]+(?:<[A-Z]+)*)<<([A-Z]+(?:<[A-Z]+)*)<*(?:\n|$)/) || []);
+
+  // 1) Số CCCD: 12 chữ số liền (có thể bị chèn dấu cách). Ưu tiên dòng có nhãn "Số / No." hoặc "Số định danh".
+  // (không dùng lookbehind: iPhone đời cũ không hiểu, sẽ làm hỏng cả app)
+  const twelve = s => { const out = []; const re = /[\dOo][\dOo ]{10,15}[\dOo]/g; let m;
+    while ((m = re.exec(s))){ const raw = m[0], b = s[m.index - 1] || '', a = s[m.index + raw.length] || '';
+      if (/[\dOo]/.test(b) || /[\dOo]/.test(a)) continue;
+      const dg = raw.replace(/ /g, ''); if (dg.length === 12 && (raw.match(/\d/g) || []).length >= 10) out.push(dg.replace(/[Oo]/g, '0')); } return out; };
+  const iId = find(LT_LBL.id);
+  const idC = [].concat(iId >= 0 ? twelve(L[iId]) : [], iId >= 0 && L[iId + 1] ? twelve(L[iId + 1]) : [], ...L.map(twelve));
+  f.id = idC.find(x => x[0] === '0') || idC[0] || mrzId;
+
+  // 2) Ngày sinh: ngày trên dòng nhãn "Ngày sinh" (hoặc dòng kế); không có thì ngày SỚM NHẤT không thuộc nhãn hết hạn / ngày cấp
+  const iDob = find(LT_LBL.dob);
+  if (iDob >= 0) f.dob = ltDate(ltAfter(L, N, iDob, LT_LBL.dob)) || (L[iDob + 1] && !ltIsLabel(N[iDob + 1]) ? ltDate(L[iDob + 1]) : '');
+  // có dòng MRZ (mặt sau) thì ngày sinh trong MRZ chắc hơn đoán theo ngày sớm nhất (mặt sau chỉ có ngày cấp)
+  if (!f.dob && mrz2){ const yy = +mrz2[1], y = (yy > new Date().getFullYear() % 100 ? 1900 : 2000) + yy; f.dob = mrz2[3] + '/' + mrz2[2] + '/' + y; }
+  if (!f.dob){
+    const ds = [];
+    L.forEach((s, i) => { const d = ltDate(s); if (!d) return; const skip = (LT_LBL.exp.test(N[i]) || LT_LBL.iss.test(N[i])) && !LT_LBL.dob.test(N[i]); if (!skip) ds.push(d); });
+    const yNow = new Date().getFullYear();
+    const ok = ds.filter(d => +d.slice(6) <= yNow - 1).sort((a, b) => ltDateKey(a) < ltDateKey(b) ? -1 : 1);
+    f.dob = ok[0] || '';
   }
-  // Nơi thường trú / nơi cư trú: phần sau dấu ":" + dòng kế tiếp
-  const iA = N.findIndex(s => /thuong tru|cu tru|residence/.test(s));
-  if (iA >= 0){
-    const a = L[iA].replace(/.*(residence|tru)\s*[:.]?/i, '').trim(), nx = L[iA + 1] && !/co gia tri|expir/.test(N[iA + 1]) ? L[iA + 1] : '';
-    f.addr = [a, nx].filter(Boolean).join(', ').replace(/\s*,\s*,/g, ',').trim();
+  if (!f.dob && mrz2){ const yy = +mrz2[1], y = (yy > new Date().getFullYear() % 100 ? 1900 : 2000) + yy; f.dob = mrz2[3] + '/' + mrz2[2] + '/' + y; }
+
+  // 3) Giới tính: chữ ngay sau nhãn; không có thì dòng chỉ ghi "Nam"/"Nữ"; cuối cùng là MRZ (M/F)
+  const sexOf = n => { const t = n.replace(/[^a-z ]/g, ' ').trim().split(/\s+/)[0] || ''; return t === 'nu' ? 'Nữ' : t === 'nam' ? 'Nam' : ''; };
+  const iSex = find(LT_LBL.sex);
+  if (iSex >= 0){ f.sex = sexOf(noMark(ltAfter(L, N, iSex, LT_LBL.sex))); if (!f.sex && N[iSex + 1] && !ltIsLabel(N[iSex + 1])) f.sex = sexOf(N[iSex + 1]); }
+  if (!f.sex){ const k = N.findIndex(n => /^(nam|nu)[.,]?$/.test(n.trim())); if (k >= 0) f.sex = sexOf(N[k]); }
+  if (!f.sex && mrz2) f.sex = mrz2[4] === 'F' ? 'Nữ' : 'Nam';
+
+  // 4) Họ tên: chữ IN HOA sau nhãn "Họ và tên"/"Họ, chữ đệm và tên"; không có thì dòng IN HOA đầu tiên trông như tên người
+  const iName = find(LT_LBL.name);
+  if (iName >= 0){
+    const v = ltAfter(L, N, iName, LT_LBL.name);
+    if (ltNameLike(v)) f.name = v;
+    else for (let k = iName + 1; k < Math.min(L.length, iName + 4) && !f.name; k++) if (ltNameLike(L[k])) f.name = L[k];
   }
+  if (!f.name){
+    // không xét phần mặt sau (từ dòng "Cục trưởng…"/MRZ trở đi): ở đó có tên người ký thẻ, không phải tên khách
+    let cut = L.findIndex((s, i) => /cuc truong|director|ky ten|signature/.test(N[i]) || /<<|IDVNM/i.test(s)); if (cut < 0) cut = L.length;
+    const k = L.slice(0, cut).findIndex(s => ltNameLike(s)); if (k >= 0) f.name = L[k];
+  }
+  if (!f.name && mrzName[1]) f.name = (mrzName[1] + ' ' + mrzName[2]).replace(/</g, ' ').replace(/\s+/g, ' ').trim();
+  f.name = f.name.replace(/\s+/g, ' ').trim().toUpperCase();
+
+  // 5) Nơi thường trú / Nơi cư trú (không bắt buộc): chữ sau nhãn + tối đa 2 dòng kế (bỏ qua dòng nhãn "Date of expiry")
+  const iAd = find(LT_LBL.addr);
+  if (iAd >= 0){
+    const parts = [ltAfter(L, N, iAd, LT_LBL.addr)];
+    for (let k = iAd + 1, n = 0; k < L.length && n < 2; k++){
+      const nk = N[k];
+      if (LT_LBL.exp.test(nk) && !ltAfter(L, N, k, LT_LBL.exp).replace(/[\d\/\s.:-]/g, '')) continue;   // chỉ là nhãn hết hạn → bỏ qua
+      // gặp nhãn khác, ngày, số CCCD, tên IN HOA, "Nam/Nữ", "Việt Nam", MRZ → hết phần địa chỉ (kiểu Lens tách nhãn một khối, giá trị một khối)
+      if (ltIsLabel(nk) || ltDate(L[k]) && L[k].replace(/[\d\/\s.:-]/g, '').length < 3 || ltNameLike(L[k]) || /[<]{2}/.test(L[k])
+        || /^\s*[\dOo ]{9,}\s*$/.test(L[k]) || /^(nam|nu|viet nam)[.,]?$/.test(nk.trim())) break;
+      parts.push(L[k]); n++;
+    }
+    f.addr = parts.filter(Boolean).join(', ').replace(/\s*,\s*,\s*/g, ', ').replace(/^,\s*/, '').trim();
+  }
+  if (!f.addr){
+    // không có nhãn nơi ở: lấy dòng có dấu phẩy cuối cùng (dòng đầu thường là quê quán) + dòng số nhà ngay trước nó
+    const cs = L.map((s, i) => /,/.test(s) && /\p{Ll}/u.test(s) && !ltIsLabel(N[i]) ? i : -1).filter(i => i >= 0);
+    if (cs.length >= 2){ const i = cs[cs.length - 1], pv = L[i - 1]; f.addr = (pv && /^\d/.test(pv) && !ltIsLabel(N[i - 1]) && !ltDate(pv) ? pv + ', ' : '') + L[i]; }
+  }
+  f.addr = f.addr.replace(/\|/g, ' ');
   return f;
 }
-// OCR hay đọc nhầm số thành chữ giống hình
-const ocrDigits = s => String(s || '').replace(/[OoD]/g, '0').replace(/[Il|!]/g, '1').replace(/[Ss]/g, '5').replace(/B/g, '8').replace(/[Zz]/g, '2').replace(/[gq]/g, '9').replace(/\D/g, '');
-async function ocrCard(img, step){
-  const w = await ocrWorker();
-  let best = null;
-  for (const deg of [0, 90, 270, 180]){
-    step && step(deg);
-    const cv = rotCanvas(img, deg);
-    const { data } = await w.recognize(cv, {}, { text:true, blocks:true });
-    const f = parseCardText(data.text), score = (f.id ? 4 : 0) + (f.name ? 2 : 0) + (f.dob ? 1 : 0) + (f.sex ? 1 : 0);
-    if (!best || score > best.score) best = { f, score, text: data.text, cv, data };
-    if (f.id && (f.name || f.dob)) break;
-  }
-  if (!best || !best.score) return null;
-  // Chưa ra đủ 12 số: đọc riêng dòng "Số / No." một lần nữa, phóng to, chỉ cho phép chữ số
-  if (!best.f.id){ try { const id = await ocrIdLine(w, best.cv, best.data); if (id) best.f.id = id; } catch(e){} }
-  if (!best.f.id && best.f.idPart) best.f.id = best.f.idPart;
-  return best;
-}
-async function ocrIdLine(w, cv, data){
-  const lines = []; (data.blocks || []).forEach(b => (b.paragraphs || []).forEach(p => (p.lines || []).forEach(l => lines.push(l))));
-  const dCount = s => (String(s).match(/[\dOoDIlSBZ]/g) || []).length;
-  const score = l => (/(^|\W)(so|no)\b/.test(noMark(l.text)) ? 20 : 0) + dCount(l.text);
-  const cands = lines.filter(l => dCount(l.text) >= 5).sort((a, b) => score(b) - score(a)).slice(0, 3);
-  for (const l of cands){
-    // chỉ lấy các chữ (word) trông như số, bỏ nhãn "Số / No."
-    const ws = (l.words || []).filter(x => dCount(x.text) >= 3), bx = (ws.length ? ws : [l]).map(x => x.bbox);
-    const x0 = Math.min(...bx.map(b => b.x0)), y0 = Math.min(...bx.map(b => b.y0)), x1 = Math.max(...bx.map(b => b.x1)), y1 = Math.max(...bx.map(b => b.y1));
-    const h = y1 - y0, pad = Math.round(h * 0.4);
-    const sx = Math.max(0, x0 - pad), sy = Math.max(0, y0 - pad), sw = Math.min(cv.width, x1 + pad) - sx, sh = Math.min(cv.height, y1 + pad) - sy;
-    if (sw < 10 || sh < 5) continue;
-    const k = Math.max(1, 100 / sh), c = document.createElement('canvas'); c.width = Math.round(sw * k); c.height = Math.round(sh * k);
-    const x = c.getContext('2d', { willReadFrequently:true }); x.imageSmoothingQuality = 'high'; x.drawImage(cv, sx, sy, sw, sh, 0, 0, c.width, c.height);
-    // xám + kéo giãn tương phản (nền thẻ có hoa văn màu)
-    const d = x.getImageData(0, 0, c.width, c.height), p = d.data; let mn = 255, mx = 0;
-    for (let i = 0; i < p.length; i += 4){ const g = Math.min(p[i], p[i + 1], p[i + 2]); p[i] = g; if (g < mn) mn = g; if (g > mx) mx = g; }
-    for (let i = 0; i < p.length; i += 4){ const g = Math.max(0, Math.min(255, (p[i] - mn) * 255 / ((mx - mn) || 1) * 1.15 - 10)); p[i] = p[i + 1] = p[i + 2] = g; }
-    x.putImageData(d, 0, 0);
-    let t = '';
-    try { await w.setParameters({ tessedit_char_whitelist:'0123456789', tessedit_pageseg_mode:'7' }); t = (await w.recognize(c)).data.text; }
-    finally { await w.setParameters({ tessedit_char_whitelist:'', tessedit_pageseg_mode:'3' }); }
-    const ds = t.replace(/\D/g, '');
-    if (ds.length === 12) return ds;
-    if (ds.length > 12){ const m = ds.match(/0\d{11}$/) || ds.match(/\d{12}$/); if (m) return m[0]; }
-  }
-  return '';
+const LT_NEED = { id:'Số CCCD (12 số)', name:'Họ tên', dob:'Ngày sinh', sex:'Giới tính' };
+function ltMissing(f){
+  const m = [];
+  if (!/^\d{12}$/.test(f.id || '')) m.push('id');
+  if ((f.name || '').length < 3) m.push('name');
+  if (!/^\d{2}\/\d{2}\/\d{4}$/.test(f.dob || '')) m.push('dob');
+  if (!f.sex) m.push('sex');
+  return m;
 }
 // Mã QR theo đúng mẫu CCCD: số|CMND cũ|họ tên|ddmmyyyy|giới tính|địa chỉ|ngày cấp
+function cccdRaw(f){
+  return [f.id, '', f.name, (f.dob || '').replace(/\D/g, ''), f.sex, f.addr || '', ''].join('|');
+}
 function ltReadForm(){
   if (!lt.form) return null;
   const g = id => { const e = $('#' + id); return e ? e.value.trim() : null; };
   const id = g('lt-id'), name = g('lt-name'), dob = g('lt-dob'), addr = g('lt-addr');
   if (id !== null) lt.form.id = id.replace(/\D/g, '');
-  if (name !== null) lt.form.name = name.replace(/\s+/g, ' ').toUpperCase();
+  if (name !== null) lt.form.name = name.replace(/\s+/g, ' ').toUpperCase().replace(/\|/g, ' ');
   if (dob !== null){ const d = dob.replace(/\D/g, ''); lt.form.dob = d.length === 8 ? d.slice(0, 2) + '/' + d.slice(2, 4) + '/' + d.slice(4) : dob; }
   if (addr !== null) lt.form.addr = addr.replace(/\|/g, ' ');
-  lt.form.name = lt.form.name.replace(/\|/g, ' ');
   return lt.form;
 }
-function cccdRaw(f){
-  return [f.id, '', f.name, (f.dob || '').replace(/\D/g, ''), f.sex, f.addr || '', ''].join('|');
+// Tạo (lại) mã từ các ô; chỉ cập nhật khung mã, không vẽ lại cả trang (đang gõ không bị mất bàn phím)
+async function ltRegen(){
+  if (!lt.form) return;
+  const miss = ltMissing(lt.form);
+  if (miss.length){ lt.raw = ''; lt.svg = ''; }
+  else { const raw = cccdRaw(lt.form); if (raw !== lt.raw){ lt.raw = raw; try { lt.svg = await qrSvg(raw); } catch(e){ lt.svg = ''; lt.msg = 'Không vẽ được mã (mất mạng?). Thử lại sau.'; } } }
+  const box = $('#lt-qrbox'); if (box) box.innerHTML = ltQrBox();
 }
-async function ltGot(raw, src){
-  lt.raw = raw; lt.msg = ''; lt.busy = false; lt.src = src || 'qr'; if (lt.src === 'qr') lt.form = null;
+function ltQrBox(){
+  if (!lt.form) return '';
+  const miss = ltMissing(lt.form);
+  if (miss.length) return `<div class="err">Chưa đủ thông tin: <b>${miss.map(k => LT_NEED[k]).join(', ')}</b>. Sửa ở ô bên dưới (so với ảnh thẻ), mã sẽ tự hiện.</div>`;
+  return lt.svg ? `<div class="lt-qr" data-act="ltBig">${lt.svg}</div>
+    <div class="row" style="gap:8px;justify-content:center;margin-top:10px"><button class="btn primary" data-act="ltBig">Hiện to để quét</button><button class="btn" data-act="ltClear">Khách tiếp theo</button></div>` : '<div class="note">Đang tạo mã…</div>';
+}
+async function ltFromText(text){
+  text = String(text || '').trim();
+  if (!text){ toast('Chưa có chữ để dán. Sao chép chữ trên ảnh CCCD trước.', true); return; }
+  lt = { raw:'', svg:'', msg:'', form: parseIdText(text), src:'form', text };
+  if (!lt.form.id && !lt.form.name && !lt.form.dob) lt.msg = 'Chữ vừa dán không giống chữ trên CCCD. Kiểm tra lại đã sao chép đúng ảnh mặt trước chưa.';
+  ui.view = 'luutru'; render();
+  await ltRegen();
+}
+async function ltGot(raw){
+  lt = { raw, svg:'', msg:'', form:null, src:'qr', text:'' };
   try { lt.svg = await qrSvg(raw); } catch(e){ lt.svg = ''; lt.msg = 'Đọc được mã nhưng không vẽ lại được (mất mạng?). Thử lại sau.'; }
-  if (!parseCccd(raw)) lt.msg = 'Mã đọc được không phải mã CCCD. Kiểm tra lại ảnh.';
+  if (!parseCccd(raw)) lt.msg = 'Mã đọc được không phải mã CCCD.';
   ui.view = 'luutru'; render();
 }
-async function ltFromBlob(blob){
-  if (!blob) return;
-  lt.busy = true; lt.msg = ''; render();
-  ltDropImg();
-  const url = URL.createObjectURL(blob), img = new Image(); let keep = false;
-  try {
-    await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
-    lt.raw = ''; lt.svg = ''; lt.form = null; lt.busy = 'Đang đọc mã QR…'; render();
-    const raw = await decodeImage(img);
-    if (raw && parseCccd(raw)) return ltGot(raw);
-    // Mã QR mờ (ảnh Zalo bị nén) → đọc chữ in trên thẻ
-    lt.busy = ltWorker ? 'Mã QR bị mờ — đang đọc chữ trên thẻ…' : 'Mã QR bị mờ — đang đọc chữ trên thẻ (lần đầu tải thêm vài MB, chờ chút)…'; render();
-    let r = null; try { r = await ocrCard(img); } catch(e){}
-    lt.form = r ? r.f : { id:'', name:'', dob:'', sex:'', addr:'' };
-    lt.msg = r ? '' : 'Không đọc được chữ trên ảnh này. Gõ tay các ô bên dưới, hoặc nhờ khách chụp lại rõ hơn.';
-    lt.img = url; keep = true;   // giữ ảnh trong bộ nhớ tạm để so khi sửa (không lưu đi đâu; Xóa là mất)
-  } catch(e){ lt.msg = 'Không mở được ảnh này hoặc không tải được phần đọc (kiểm tra mạng).'; }
-  finally { if (!keep) URL.revokeObjectURL(url); }
-  lt.busy = false; render();
-}
-function ltDropImg(){ if (lt.img){ URL.revokeObjectURL(lt.img); lt.img = ''; } }
 function ltStop(){
   if (ltTimer){ clearTimeout(ltTimer); ltTimer = null; }
   if (ltStream){ ltStream.getTracks().forEach(t => t.stop()); ltStream = null; }
   if (ltWake){ try { ltWake.release(); } catch(e){} ltWake = null; }
 }
 function vLuuTru(){
-  const c = lt.raw ? parseCccd(lt.raw) : null;
-  return `<div class="sec-head"><h2>Lưu trú</h2><span class="muted small">Bước 1 · đọc mã QR trên CCCD rồi hiện lại để app khai báo quét</span></div>
+  const f = lt.form, c = lt.src === 'qr' && lt.raw ? parseCccd(lt.raw) : null, miss = f ? ltMissing(f) : [];
+  const bad = k => miss.includes(k) ? ' style="border-color:var(--st-late)"' : '';
+  return `<div class="sec-head"><h2>Lưu trú</h2><span class="muted small">dán chữ trên CCCD → hiện mã QR để app khai báo quét</span></div>
   <div class="card" style="margin-bottom:14px">
-    <div class="row" style="gap:8px;flex-wrap:wrap">
-      <button class="btn primary" data-act="ltPaste">📋 Dán ảnh CCCD</button>
-      <label class="btn" style="cursor:pointer">🖼 Chọn ảnh<input type="file" accept="image/*" data-chg="ltFile" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none"></label>
-      <button class="btn" data-act="ltCam">📷 Quét thẻ</button>
-      <button class="btn" data-act="ltManual">✍️ Gõ tay</button>
-    </div>
-    <p class="muted small" style="margin:10px 0 0">Trong Zalo: nhấn giữ ảnh CCCD → <b>Sao chép</b>, rồi bấm <b>Dán ảnh CCCD</b>. App đọc mã QR; mã mờ thì tự đọc chữ in trên thẻ. Không lưu ảnh.</p>
-    ${lt.busy ? `<div class="note" style="margin-top:10px">${esc(typeof lt.busy === 'string' ? lt.busy : 'Đang đọc…')}</div>` : ''}
+    <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn primary" data-act="ltPasteText">📋 Dán chữ CCCD</button><button class="btn" data-act="ltCam">📷 Quét thẻ thật</button></div>
+    <textarea id="lt-text" rows="2" placeholder="Hoặc nhấn giữ vào đây → Dán" style="width:100%;margin-top:10px"></textarea>
+    <p class="muted small" style="margin:8px 0 0">Mở ảnh CCCD trong Zalo → <b>Google Lens</b> (iPhone: nhấn giữ vào chữ trên ảnh) → <b>Chọn tất cả → Sao chép</b>, rồi bấm <b>Dán chữ CCCD</b>.</p>
     ${lt.msg ? `<div class="err" style="margin-top:10px">${esc(lt.msg)}</div>` : ''}
   </div>
-  ${lt.form ? `<div class="card" style="margin-bottom:14px">
-    <h3 style="margin-bottom:4px">Kiểm tra lại thông tin</h3>
-    ${lt.img ? `<img src="${lt.img}" alt="" class="lt-img" data-act="ltImgBig">` : ''}
-    <p class="muted small" style="margin:0 0 10px">${lt.form.id || lt.form.name ? 'App đọc từ chữ in trên thẻ, hay sai dấu ở họ tên. Sửa cho đúng với thẻ' : 'Gõ theo thẻ'} rồi bấm <b>Tạo mã QR</b>.</p>
-    <div class="grid2"><label class="f">Số CCCD<input id="lt-id" data-inp="ltF" inputmode="numeric" maxlength="12" value="${esc(lt.form.id)}" placeholder="12 số"></label>
-    <label class="f">Ngày sinh<input id="lt-dob" data-inp="ltDob" inputmode="numeric" maxlength="10" value="${esc(lt.form.dob)}" placeholder="dd/mm/yyyy"></label></div>
-    <label class="f">Họ và tên<input id="lt-name" data-inp="ltF" autocapitalize="characters" value="${esc(lt.form.name)}" placeholder="NGUYỄN VĂN A"></label>
-    <div class="f">Giới tính<div class="row" style="gap:8px;margin-top:4px">${['Nam', 'Nữ'].map(s => `<button type="button" class="btn ${lt.form.sex === s ? 'primary' : ''}" data-act="ltSex" data-v="${s}">${s}</button>`).join('')}</div></div>
-    <label class="f">Nơi thường trú (không bắt buộc)<input id="lt-addr" data-inp="ltF" value="${esc(lt.form.addr)}"></label>
-    <div class="row" style="gap:8px;margin-top:12px"><button class="btn primary" data-act="ltMake">Tạo mã QR</button><button class="btn" data-act="ltClear">Xóa</button></div>
+  ${f ? `<div class="card" style="margin-bottom:14px">
+    <div id="lt-qrbox">${ltQrBox()}</div>
+    <h3 style="margin:14px 0 6px">Kiểm tra nhanh với ảnh thẻ</h3>
+    <div class="grid2"><label class="f">Số CCCD<input id="lt-id" data-inp="ltF" inputmode="numeric" maxlength="12" value="${esc(f.id)}" placeholder="12 số"${bad('id')}></label>
+    <label class="f">Ngày sinh<input id="lt-dob" data-inp="ltDob" inputmode="numeric" maxlength="10" value="${esc(f.dob)}" placeholder="dd/mm/yyyy"${bad('dob')}></label></div>
+    <label class="f">Họ và tên<input id="lt-name" data-inp="ltF" autocapitalize="characters" value="${esc(f.name)}" placeholder="NGUYỄN VĂN A"${bad('name')}></label>
+    <div class="f">Giới tính<div class="row" style="gap:8px;margin-top:4px">${['Nam', 'Nữ'].map(s => `<button type="button" class="btn ${f.sex === s ? 'primary' : ''}" data-act="ltSex" data-v="${s}"${miss.includes('sex') ? ' style="border-color:var(--st-late)"' : ''}>${s}</button>`).join('')}</div></div>
+    <label class="f">Nơi thường trú (không bắt buộc)<input id="lt-addr" data-inp="ltF" value="${esc(f.addr)}"></label>
+    ${lt.text ? `<details style="margin-top:8px"><summary class="muted small">Xem chữ đã dán</summary><pre class="small" style="white-space:pre-wrap;margin:6px 0 0">${esc(lt.text)}</pre></details>` : ''}
   </div>` : ''}
-  ${lt.raw ? `<div class="card">
-    ${lt.src === 'form' ? '<div class="note" style="margin-bottom:10px">Mã này do app tạo từ thông tin bạn kiểm tra ở trên (không phải mã gốc trên thẻ).</div>' : ''}
-    ${c ? `<dl class="kv"><dt>Số CCCD</dt><dd><b>${esc(c.id)}</b></dd><dt>Họ tên</dt><dd><b>${esc(c.name)}</b></dd><dt>Ngày sinh</dt><dd>${esc(c.dob)}</dd><dt>Giới tính</dt><dd>${esc(c.sex)}</dd>${c.addr ? `<dt>Địa chỉ</dt><dd>${esc(c.addr)}</dd>` : ''}</dl>` : ''}
+  ${c ? `<div class="card">
+    <dl class="kv"><dt>Số CCCD</dt><dd><b>${esc(c.id)}</b></dd><dt>Họ tên</dt><dd><b>${esc(c.name)}</b></dd><dt>Ngày sinh</dt><dd>${esc(c.dob)}</dd><dt>Giới tính</dt><dd>${esc(c.sex)}</dd>${c.addr ? `<dt>Địa chỉ</dt><dd>${esc(c.addr)}</dd>` : ''}</dl>
     ${lt.svg ? `<div class="lt-qr" data-act="ltBig">${lt.svg}</div>
-    <div class="row" style="gap:8px;justify-content:center;margin-top:10px"><button class="btn primary" data-act="ltBig">Hiện to để quét</button><button class="btn" data-act="ltClear">Xóa</button></div>
-    <p class="muted small" style="margin:10px 0 0">Dùng điện thoại khác mở app khai báo → quét CCCD → quét mã này. Tự điền được thông tin là đạt.</p>` : ''}
+    <div class="row" style="gap:8px;justify-content:center;margin-top:10px"><button class="btn primary" data-act="ltBig">Hiện to để quét</button><button class="btn" data-act="ltClear">Khách tiếp theo</button></div>` : ''}
   </div>` : ''}`;
 }
 const VIEWS = { today: vToday, cal: vCal, hk: vHK, report: vReport, luutru: vLuuTru, houses: vHouses, users: vUsers, settings: vSettings, log: vLog, none: vNone };
@@ -2375,28 +2387,14 @@ const A = {
   listMove: d => { ui.listDay = sod(ui.listDay + (+d.d) * DAY + 2*HOUR); render(); },
   listToday: () => { ui.listDay = sod(Date.now()); render(); },
   selCancel: () => { ui.selCi = null; render(); },
-  // ===== Lưu trú bước 1 =====
-  ltPaste: async () => {
-    if (!navigator.clipboard || !navigator.clipboard.read) return toast('Máy này chưa cho dán ảnh trực tiếp. Hãy dùng “Chọn ảnh”.', true);
-    try {
-      const items = await navigator.clipboard.read();
-      for (const it of items){ const ty = it.types.find(t => t.startsWith('image/')); if (ty) return ltFromBlob(await it.getType(ty)); }
-      toast('Bộ nhớ tạm chưa có ảnh. Trong Zalo nhấn giữ ảnh CCCD → Sao chép, rồi bấm lại.', true);
-    } catch(e){ toast('Chưa dán được ảnh (máy không cho phép). Hãy dùng “Chọn ảnh”.', true); }
+  // ===== Lưu trú: dán chữ CCCD =====
+  ltPasteText: async () => {
+    if (!navigator.clipboard || !navigator.clipboard.readText){ const t = $('#lt-text'); if (t) t.focus(); return toast('Máy này không cho đọc bộ nhớ tạm. Nhấn giữ vào ô bên dưới → Dán.', true); }
+    try { return ltFromText(await navigator.clipboard.readText()); }
+    catch(e){ const t = $('#lt-text'); if (t) t.focus(); toast('Máy chưa cho phép dán. Nhấn giữ vào ô bên dưới → Dán.', true); }
   },
-  ltClear: () => { ltDropImg(); lt = { raw:'', svg:'', msg:'', busy:false, form:null, src:'' }; render(); },
-  ltImgBig: () => { if (lt.img) openModal(`<div class="lt-big"><img src="${lt.img}" alt="" style="width:100%;border-radius:10px"><button class="btn" type="button" data-act="close" style="margin-top:12px">Đóng</button></div>`, { nofocus:true }); },
-  ltManual: () => { ltDropImg(); lt = { raw:'', svg:'', msg:'', busy:false, form:{ id:'', name:'', dob:'', sex:'', addr:'' }, src:'' }; render(); setTimeout(() => { const e = $('#lt-id'); if (e) e.focus(); }, 50); },
-  ltSex: d => { ltReadForm(); lt.form.sex = d.v; render(); },
-  ltMake: async () => {
-    const f = ltReadForm(); if (!f) return;
-    if (!/^\d{12}$/.test(f.id)) return toast(`Số CCCD đang có ${f.id.length} số, cần đủ 12. So với ảnh rồi sửa ô Số CCCD.`, true);
-    if (f.name.length < 3) return toast('Nhập họ và tên.', true);
-    if (!/^\d{2}\/\d{2}\/\d{4}$/.test(f.dob)) return toast('Ngày sinh ghi dạng dd/mm/yyyy, ví dụ 05/03/1990.', true);
-    if (!f.sex) return toast('Chọn giới tính Nam hoặc Nữ.', true);
-    await ltGot(cccdRaw(f), 'form');
-    setTimeout(() => { const e = $('.lt-qr'); if (e) e.scrollIntoView({ block:'center', behavior:'smooth' }); }, 50);
-  },
+  ltClear: () => { lt = { raw:'', svg:'', msg:'', form:null, src:'', text:'' }; render(); window.scrollTo(0, 0); },
+  ltSex: d => { ltReadForm(); lt.form.sex = d.v; render(); ltRegen(); },
   ltBig: async () => {
     if (!lt.svg) return; const c = parseCccd(lt.raw);
     openModal(`<div class="lt-big">${lt.svg}${c ? `<div class="lt-name">${esc(c.name)}</div><div class="muted">${esc(c.id)}</div>` : ''}<button class="btn" type="button" data-act="close" style="margin-top:12px">Đóng</button></div>`, { nofocus:true });
@@ -2608,7 +2606,6 @@ document.addEventListener('click', e => {
   f(el.dataset, el, e);
 });
 const CHG = {
-  ltFile: el => { const f = el.files && el.files[0]; el.value = ''; ltFromBlob(f); },
   cdLock: el => { modalState.lock = el.value; drawCodes(); },
   gatePhoto: async el => {
     const f = el.files && el.files[0]; if (!f) return;
@@ -2651,7 +2648,8 @@ const CHG = {
   permCell: el => { const p = modalState.draft[modalState.house]; p[el.dataset.m][el.dataset.a] = el.checked; if (el.dataset.a !== 'xem' && el.checked && p[el.dataset.m].xem === false) p[el.dataset.m].xem = true; if (el.dataset.a === 'xem' && !el.checked) Object.keys(p[el.dataset.m]).forEach(a => p[el.dataset.m][a] = false); drawPerms(); },
 };
 // Máy tính: đang ở trang Lưu trú mà bấm Ctrl+V ảnh thì đọc luôn.
-document.addEventListener('paste', e => { if (ui.view !== 'luutru' || !e.clipboardData) return; const f = [...e.clipboardData.files].find(x => x.type.startsWith('image/')); if (f){ e.preventDefault(); ltFromBlob(f); } });
+// Lưu trú: dán chữ vào ô "nhấn giữ → Dán" (hoặc dán khi không đứng ở ô nào) thì lọc luôn
+document.addEventListener('paste', e => { if (ui.view !== 'luutru' || !e.clipboardData) return; const a = document.activeElement; if (a && a.matches && a.matches('input') ) return; const t = e.clipboardData.getData('text'); if (t){ e.preventDefault(); ltFromText(t); } });
 document.addEventListener('change', e => { const el = e.target.closest('[data-chg]'); if (el && CHG[el.dataset.chg]) CHG[el.dataset.chg](el); });
 let qTimer = null;
 document.addEventListener('input', e => {
@@ -2660,7 +2658,7 @@ document.addEventListener('input', e => {
   if (el.dataset.inp === 'capName'){ const v = el.value, nv = v.replace(/(^|\s)(\p{Ll})/gu, (m, s, ch) => s + ch.toUpperCase()); if (nv !== v){ const p = el.selectionStart; el.value = nv; try { el.setSelectionRange(p, p); } catch(_){} } }
   // Lưu trú: ngày sinh tự thêm dấu "/" (bàn phím số không có "/"), và giữ chữ đang gõ phòng khi app vẽ lại.
   if (el.dataset.inp === 'ltDob'){ const d = el.value.replace(/\D/g, '').slice(0, 8), nv = d.length > 4 ? d.slice(0, 2) + '/' + d.slice(2, 4) + '/' + d.slice(4) : d.length > 2 ? d.slice(0, 2) + '/' + d.slice(2) : d; if (nv !== el.value) el.value = nv; }
-  if (el.dataset.inp === 'ltDob' || el.dataset.inp === 'ltF') ltReadForm();
+  if (el.dataset.inp === 'ltDob' || el.dataset.inp === 'ltF'){ ltReadForm(); clearTimeout(ltRegenT); ltRegenT = setTimeout(ltRegen, 350); }
   if (el.dataset.inp === 'calQ'){ clearTimeout(qTimer); qTimer = setTimeout(() => { ui.q = el.value; const pos = el.selectionStart; render(); const n = $('#calQ'); if (n){ n.focus(); try { n.setSelectionRange(pos, pos); } catch(_){} } }, 250); }
   if (el.dataset.inp === 'fPrice') bookingRefresh();
   if (el.dataset.inp === 'fDep') depInfo();
