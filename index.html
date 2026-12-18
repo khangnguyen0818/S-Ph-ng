@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
-<script src="config.js?v=202612171833"></script><title>Sổ Phòng</title></head><body>
+<script src="config.js?v=202612180821"></script><title>Sổ Phòng</title></head><body>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1521,7 +1521,7 @@ function openExtend(id){
     <dl class="kv"><dt>Khách</dt><dd>${esc(guestName(b))}</dd><dt>Kiểu thuê</dt><dd>${BKIND[b.kind]}</dd><dt>Giờ trả hiện tại</dt><dd class="t"><b>${fDT(b.co)} ${fDY(b.co)}</b></dd></dl>
     ${nextB ? `<div class="note">Khách tiếp theo ${nextB.kind === 'khoa' ? '(khóa phòng)' : esc(guestName(nextB))} nhận phòng ${esc(r.name)} lúc <b>${fDT(span(nextB)[0])}</b>. Chỉ gia hạn được đến trước giờ đó, hoặc chuyển khách sang phòng khác bằng “Sửa / đổi phòng”.</div>` : ''}
     <div class="f"><span>Thêm nhanh</span><div class="row"><button type="button" class="btn sm" data-act="extQuick" data-h="1">+1 giờ</button><button type="button" class="btn sm" data-act="extQuick" data-h="2">+2 giờ</button><button type="button" class="btn sm" data-act="extQuick" data-h="3">+3 giờ</button><button type="button" class="btn sm" data-act="extQuick" data-h="night">+1 đêm</button></div></div>
-    <label class="f">Giờ trả mới<input type="datetime-local" id="ex-co" data-chg="exCo" value="${toInput(Math.max(b.co, b.status === 'checkedout' ? r10(Date.now()) : 0) + HOUR)}" required></label>
+    <label class="f">Giờ trả mới<input type="datetime-local" id="ex-co" data-chg="exCo" value="${toInput(b.co + Math.max(1, Math.ceil((Date.now() - b.co) / HOUR)) * HOUR)}" required></label>
     ${canPrice ? `<div class="grid2"><label class="f">Tiền thu thêm<input type="number" id="ex-extra" min="0" step="1000" data-inp="exPay" value="0" inputmode="numeric"></label>
       ${can(h.id, 'tien', 'them') ? `<label class="f">Cách trả<select id="ex-method">${payOpts(b)}</select></label>` : ''}</div>
       ${can(h.id, 'tien', 'them') ? `<label class="row small" style="margin:-4px 0 4px"><input type="checkbox" id="ex-later" data-chg="exPay"> Khách chưa trả, thu sau (khi trả phòng)</label>` : ''}
@@ -1561,9 +1561,9 @@ function saveExtend(){
   if (!(co > (b.aci || b.ci))) return errBox('ex-err', 'Giờ trả phải sau giờ nhận phòng.');
   const cl = conflicts({ ...b, co, status: b.status === 'checkedout' ? 'inhouse' : b.status, aco: null });
   if (cl.length) return errBox('ex-err', `Không gia hạn được: trùng với ${cl[0].kind === 'khoa' ? 'khóa phòng' : esc(guestName(cl[0]))} lúc ${fDT(span(cl[0])[0])}. Hãy chọn giờ sớm hơn hoặc đổi phòng.`);
-  if (b.status === 'checkedout' && co <= Date.now()) return errBox('ex-err', 'Giờ trả mới phải sau thời điểm hiện tại.');
+  if (b.status === 'checkedout' && co <= Date.now()) return errBox('ex-err', `Giờ trả mới (${fDT(co)}) vẫn trước bây giờ. Khách đã quá giờ ${dur(Date.now() - b.co)}, hãy thêm nhiều giờ hơn.`);
   const { price, amt } = exVals(), method = $('#ex-method') ? $('#ex-method').value : 'Chuyển khoản';
-  call('extend', { id: b.id, co, price, amt, method }, { apply: () => { b.co = co; if (price !== null) b.price = price; if (amt > 0) b.payments.push({ amt, method, at: Date.now(), by: me.name, kind: 'ex' }); if (b.status === 'checkedout'){ Object.assign(b, { status: 'inhouse', aco: null, autoOut: false }); } } });
+  call('extend', { id: b.id, co, price, amt, method }, { apply: () => { b.co = co; if (price !== null) b.price = price; if (amt > 0) b.payments.push({ amt, method, at: Date.now(), by: me.name, kind: 'ex' }); if (b.status === 'checkedout'){ Object.assign(b, { status: 'inhouse', aco: null, autoOut: false }); const r = RM(H(b.houseId), b.roomId); if (r && (r.hk === 'ban' || r.hk === 'dangdon' || r.hk === 'chokiem')) Object.assign(r, { hk: 'sach', hkBy: '', hkStart: null, hkEnd: null }); } } });
 }
 function openPay(id){
   const b = S.bookings.find(x => x.id === id), h = H(b.houseId);
@@ -2217,7 +2217,7 @@ const A = {
   addPay: d => openPay(d.id),
   extend: d => openExtend(d.id),
   reqAt: d => { $('#rq-time').value = fT(Date.now() + (+d.m) * MIN); },
-  extQuick: d => { const b = S.bookings.find(x => x.id === modalState.id), h = H(b.houseId); const base = Math.max(b.co, b.status === 'checkedout' ? r10(Date.now()) : 0); const co = d.h === 'night' ? atTime(sod(base) + DAY, h.co) : base + (+d.h) * HOUR; $('#ex-co').value = toInput(co); extendRefresh(); },
+  extQuick: d => { const b = S.bookings.find(x => x.id === modalState.id), h = H(b.houseId); /* Gia hạn tính từ giờ trả đã đặt, không phải lúc bấm (người dùng 18/12/2026). */ const base = b.co; const co = d.h === 'night' ? atTime(sod(base) + DAY, h.co) : base + (+d.h) * HOUR; $('#ex-co').value = toInput(co); extendRefresh(); },
   rangeOpen: () => { const box = $('#rp'); if (!box) return; const opening = box.classList.contains('hidden'); box.classList.toggle('hidden', !opening); if (opening) rpInit(); },
   rpCancel: () => { const box = $('#rp'); if (box) box.classList.add('hidden'); modalState.rp = null; },
   rpDone: () => {
