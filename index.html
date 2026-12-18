@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
-<script src="config.js?v=202612182336"></script><title>Sổ Phòng</title></head><body>
+<script src="config.js?v=202612190058"></script><title>Sổ Phòng</title></head><body>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -205,6 +205,15 @@ label.f > input,label.f > select,label.f > textarea{color:var(--ink);font-size:1
 .chip.lt-part{background:color-mix(in srgb,#E0A100 18%,transparent);color:#B07D00}
 .chip.lt-ok,.lt-okt{color:var(--st-in)} .chip.lt-ok{background:color-mix(in srgb,var(--st-in) 14%,transparent)}
 .lt-g{flex-wrap:wrap}
+.lt-bkrow{border-top:1px solid var(--line);padding:10px 2px}
+.lt-bkh{display:flex;align-items:center;gap:10px}
+.lt-bkh .main{flex:1;min-width:0} .lt-bkh .main b{display:block;white-space:normal;word-break:break-word;font-size:16px}
+.lt-gq{display:flex;flex-direction:column;align-items:center;text-align:center;margin:10px 0 4px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)}
+.lt-gqr{min-height:120px;display:grid;place-items:center}
+.lt-gqr svg{width:min(78vw,300px);height:auto;background:#fff;border-radius:8px;display:block}
+.lt-gname{font-weight:700;font-size:17px;margin-top:8px}
+.lt-gok{margin-top:10px;width:100%;max-width:320px;min-height:44px}
+.lt-gdone{display:flex;align-items:center;gap:8px;margin:8px 0 0;padding:6px 8px;border-radius:10px;background:var(--surface-2);flex-wrap:wrap}
 .ltov{position:fixed;inset:0;z-index:55;background:var(--bg);display:flex;flex-direction:column;overflow:auto;padding-top:env(safe-area-inset-top,0px)}
 .ltov-top{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--surface)}
 .ltov-b{flex:1;display:flex;flex-direction:column;align-items:center;padding:12px;text-align:center}
@@ -1381,7 +1390,15 @@ function ltStop(){
 /* ---- Bước 2 (18/12/2026): khách lưu trú gắn với từng lượt đặt, lưu ở trang "KhachLuuTru" (chỉ tải khi cần) ----
    Khách qua đêm / theo đêm bắt buộc có CCCD (nhắc "Thiếu CCCD"); khách theo giờ không bắt buộc.
    Mã QR hiện ra kèm Phòng + Ngày đi dự kiến (app khai báo không đọc được 2 thông tin này từ mã → lễ tân chọn tay). */
-let GU = {}, ltEdit = null, ltSeq = null, ltDelArm = null;
+let GU = {}, ltEdit = null, ltSeq = null, ltDelArm = null, ltLoading = false;
+const QRC = {};
+async function ltFillQr(){
+  for (const el of document.querySelectorAll('[data-qr]')){
+    if (el.dataset.done) continue; const g = (GU[el.dataset.b] || []).find(x => x.id === el.dataset.qr); if (!g) continue;
+    const raw = gQrRaw(g); el.dataset.done = '1';
+    try { if (!QRC[raw]) QRC[raw] = await qrSvg(raw); el.innerHTML = QRC[raw]; } catch(e){ el.innerHTML = '<span class="err">Không vẽ được mã (mất mạng?)</span>'; delete el.dataset.done; }
+  }
+}
 const ltOvernight = b => b.kind === 'dem' || b.kind === 'quadem';
 const ltCnt = b => b.lt || { n:0, d:0 };
 const gQrRaw = g => g.raw || cccdRaw({ id:g.idNo, name:g.name, dob:g.dob, sex:g.sex, addr:g.addr });
@@ -1413,7 +1430,7 @@ function ltRefresh(bid){
 function ltStatus(b){
   const c = ltCnt(b);
   if (!c.n) return ltOvernight(b) ? '<span class="chip lt-miss">Thiếu CCCD</span>' : '';
-  return c.d >= c.n ? `<span class="chip lt-ok">✓ Đã khai ${c.n}</span>` : `<span class="chip lt-part">Đã khai ${c.d}/${c.n}</span>`;
+  return c.d >= c.n ? `<span class="chip lt-ok">✓ Đã khai ${c.n}</span>` : `<span class="chip lt-part">Chưa khai ${c.n - c.d}/${c.n}</span>`;
 }
 function ltBkHtml(b){
   const h = H(b.houseId), gs = GU[b.id], need = ltOvernight(b);
@@ -1539,12 +1556,25 @@ function vLuuTru(){
   const { arr, prev } = ltDayBookings(day), all = arr.concat(prev);
   const miss = all.filter(b => !ltCnt(b).n).length;
   const roomN = b => { const r = RM(H(b.houseId), b.roomId); return r ? r.name : '?'; };
-  const row = b => `<div class="li">
-      <span class="rtag">${esc(roomN(b))}</span>
-      <div class="main click" data-act="openBk" data-id="${b.id}"><b>${esc(guestName(b))}</b><span class="small muted">${fDT(b.ci)} → ${fD(b.co)} · ${BKIND[b.kind]}</span></div>
-      ${ltStatus(b)}
-      ${can(b.houseId, 'khach', 'them') ? `<button class="btn sm ${ltCnt(b).n ? '' : 'primary'}" data-act="gPaste" data-b="${b.id}">📋 Dán CCCD</button>` : ''}</div>`;
-  const byRoom = (a, b) => roomN(a).localeCompare(roomN(b), 'vi', { numeric:true });
+  // Người dùng 19/12/2026: hiện đủ tên; khách đã có CCCD mà chưa khai thì hiện sẵn mã QR ngay trong danh sách để quét liền, không phải bấm
+  const need = all.filter(b => ltCnt(b).n && !GU[b.id]).map(b => b.id);
+  if (need.length && !ltLoading){ ltLoading = true; loadGuests(need).then(() => { ltLoading = false; if (ui.view === 'luutru' && !$('#modal').childElementCount && !$('#ltov')) render(); }); }
+  setTimeout(ltFillQr, 0);
+  const guestBox = (b, g) => {
+    const pp = g.kind === 'passport', canD = can(b.houseId, 'khach', 'sua') || can(b.houseId, 'khach', 'them');
+    if (g.declared) return `<div class="lt-gdone"><span class="lt-okt">✓</span><b>${esc(g.name)}</b><span class="muted small">đã khai ${fT(g.declared)}</span><span class="grow"></span><button class="btn sm" data-act="gShow" data-b="${b.id}" data-id="${g.id}">${pp ? 'Xem' : 'Mã QR'}</button></div>`;
+    const cp = (lbl, v) => `<div class="ltov-cp"><span class="muted small">${lbl}</span><b>${esc(v || '—')}</b>${v ? `<button class="btn sm" data-act="cpText" data-v="${esc(v)}">Chép</button>` : ''}</div>`;
+    return `<div class="lt-gq">
+      ${pp ? `${cp('Hộ chiếu', g.idNo)}${cp('Họ tên', g.name)}${cp('Ngày sinh', g.dob)}${cp('Giới tính', g.sex)}${cp('Quốc tịch', g.nat)}`
+        : `<div class="lt-gqr" data-qr="${g.id}" data-b="${b.id}"><span class="muted small">Đang tạo mã…</span></div><div class="lt-gname">${esc(g.name)}</div><div class="muted small">CCCD ${esc(g.idNo)} · ${esc(g.dob)}</div>`}
+      ${canD ? `<button class="btn primary lt-gok" data-act="gDeclare" data-b="${b.id}" data-id="${g.id}">✓ Đã khai xong người này</button>` : ''}</div>`;
+  };
+  const row = b => { const gs = GU[b.id] || [];
+    return `<div class="lt-bkrow">
+      <div class="lt-bkh click" data-act="openBk" data-id="${b.id}"><span class="rtag">${esc(roomN(b))}</span><div class="main"><b>${esc(guestName(b))}</b><span class="small muted">${fDT(b.ci)} → ${fD(b.co)} · ${BKIND[b.kind]}</span><div style="margin-top:4px">${ltStatus(b)}</div></div></div>
+      ${ltCnt(b).n && !GU[b.id] ? '<div class="muted small">Đang tải thông tin khách…</div>' : ''}
+      ${gs.map(g => guestBox(b, g)).join('')}
+      ${can(b.houseId, 'khach', 'them') ? `<button class="btn sm ${ltCnt(b).n ? '' : 'primary'}" data-act="gPaste" data-b="${b.id}" style="margin-top:6px">📋 Dán CCCD${ltCnt(b).n ? ' người khác' : ''}</button>` : ''}</div>`; };  const byRoom = (a, b) => roomN(a).localeCompare(roomN(b), 'vi', { numeric:true });
   const prevIds = new Set(prev.map(b => b.id));
   const groups = ltGroups(all).map(G => {
     const a = G.bs.filter(b => !prevIds.has(b.id)).sort(byRoom), p = G.bs.filter(b => prevIds.has(b.id)).sort(byRoom);
@@ -2575,6 +2605,11 @@ const A = {
     const rn = b => { const r = RM(H(b.houseId), b.roomId); return r ? r.name : ''; };
     bs.sort((a, b) => a.houseId === b.houseId ? rn(a).localeCompare(rn(b), 'vi', { numeric:true }) : hName(a.houseId).localeCompare(hName(b.houseId), 'vi'));
     ltSeqOpen(bs.flatMap(b => (GU[b.id] || []).filter(g => !g.declared).map(g => ({ g, b }))));
+  },
+  gDeclare: async d => {
+    const r = await gRpc('declareGuest', { ids:[d.id], on:true }, true); if (!r) return;
+    const g = (GU[d.b] || []).find(x => x.id === d.id); if (g) g.declared = Date.now();
+    render();
   },
   ltSeqClose: () => ltSeqClose(),
   ltSeqSkip: () => { if (!ltSeq) return; ltSeq.i++; ltSeqDraw(); },
