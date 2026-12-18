@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
-<script src="config.js?v=202612181745"></script><title>Sổ Phòng</title></head><body>
+<script src="config.js?v=202612181751"></script><title>Sổ Phòng</title></head><body>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -201,6 +201,7 @@ label.f > input,label.f > select,label.f > textarea{color:var(--ink);font-size:1
 .re-bar .red{color:var(--st-late);font-weight:700} .re-bar .okc{color:var(--st-in);font-weight:700} .re-bar .grow{flex:1}
 .sel-ci{position:absolute;top:3px;bottom:3px;border:2px solid var(--st-in);background:color-mix(in srgb,var(--st-in) 28%,transparent);border-radius:6px;pointer-events:none;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--text);z-index:1}
 .sel-bar{border-color:var(--st-in)}
+.lt-img{display:block;width:100%;max-height:260px;object-fit:contain;border-radius:10px;margin:6px 0 8px;background:#0001;cursor:zoom-in}
 .lt-qr{display:flex;justify-content:center;margin:12px auto 0;cursor:pointer}
 .lt-qr svg{width:min(260px,70vw);height:auto;border-radius:8px}
 .lt-big{display:flex;flex-direction:column;align-items:center;padding:18px 12px;text-align:center}
@@ -1256,9 +1257,9 @@ function parseCardText(text){
   const L = String(text || '').split(/\n+/).map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean), N = L.map(noMark);
   const f = { id:'', name:'', dob:'', sex:'', addr:'' };
   // Số CCCD: 12 chữ số (OCR hay chèn khoảng trắng, đọc O thành 0…)
-  const digits = s => s.replace(/[Oo]/g, '0').replace(/[Il|]/g, '1').replace(/[^\d]/g, '');
-  const iNo = N.findIndex(s => /(^|\W)(so|no)\b.*\d{6}/.test(s));
-  for (const s of (iNo >= 0 ? [L[iNo]] : []).concat(L)){ const m = s.match(/[\dOoIl| ]{12,20}/g) || []; const hit = m.map(digits).find(d => d.length === 12); if (hit){ f.id = hit; break; } }
+  const iNo = N.findIndex(s => /(^|\W)(so|no)\b.*\d{4}/.test(s));
+  for (const s of (iNo >= 0 ? [L[iNo]] : []).concat(L)){ const m = s.match(/[\dOoDIl|!SsBZzgq ]{12,24}/g) || []; const hit = m.filter(x => (x.match(/\d/g) || []).length >= 8).map(ocrDigits).find(d => d.length === 12); if (hit){ f.id = hit; break; } }
+  if (!f.id && iNo >= 0){ const d = ocrDigits((L[iNo].match(/[\dOoDIl|!SsBZzgq ]{6,}/g) || []).sort((a, b) => b.length - a.length)[0] || ''); if (d.length >= 9) f.idPart = d; }
   // Ngày sinh: ngày trên dòng có "sinh/birth"; không thì ngày đầu tiên không phải "có giá trị đến"
   const dateIn = s => { const m = s.match(/(\d{1,2})\s*[\/\-.]\s*(\d{1,2})\s*[\/\-.]\s*(\d{4})/); return m ? m[1].padStart(2, '0') + '/' + m[2].padStart(2, '0') + '/' + m[3] : ''; };
   const iB = N.findIndex(s => /sinh|birth/.test(s));
@@ -1285,17 +1286,52 @@ function parseCardText(text){
   }
   return f;
 }
+// OCR hay đọc nhầm số thành chữ giống hình
+const ocrDigits = s => String(s || '').replace(/[OoD]/g, '0').replace(/[Il|!]/g, '1').replace(/[Ss]/g, '5').replace(/B/g, '8').replace(/[Zz]/g, '2').replace(/[gq]/g, '9').replace(/\D/g, '');
 async function ocrCard(img, step){
   const w = await ocrWorker();
   let best = null;
   for (const deg of [0, 90, 270, 180]){
     step && step(deg);
-    const { data } = await w.recognize(rotCanvas(img, deg));
+    const cv = rotCanvas(img, deg);
+    const { data } = await w.recognize(cv, {}, { text:true, blocks:true });
     const f = parseCardText(data.text), score = (f.id ? 4 : 0) + (f.name ? 2 : 0) + (f.dob ? 1 : 0) + (f.sex ? 1 : 0);
-    if (!best || score > best.score) best = { f, score, text: data.text };
+    if (!best || score > best.score) best = { f, score, text: data.text, cv, data };
     if (f.id && (f.name || f.dob)) break;
   }
-  return best && best.score ? best : null;
+  if (!best || !best.score) return null;
+  // Chưa ra đủ 12 số: đọc riêng dòng "Số / No." một lần nữa, phóng to, chỉ cho phép chữ số
+  if (!best.f.id){ try { const id = await ocrIdLine(w, best.cv, best.data); if (id) best.f.id = id; } catch(e){} }
+  if (!best.f.id && best.f.idPart) best.f.id = best.f.idPart;
+  return best;
+}
+async function ocrIdLine(w, cv, data){
+  const lines = []; (data.blocks || []).forEach(b => (b.paragraphs || []).forEach(p => (p.lines || []).forEach(l => lines.push(l))));
+  const dCount = s => (String(s).match(/[\dOoDIlSBZ]/g) || []).length;
+  const score = l => (/(^|\W)(so|no)\b/.test(noMark(l.text)) ? 20 : 0) + dCount(l.text);
+  const cands = lines.filter(l => dCount(l.text) >= 5).sort((a, b) => score(b) - score(a)).slice(0, 3);
+  for (const l of cands){
+    // chỉ lấy các chữ (word) trông như số, bỏ nhãn "Số / No."
+    const ws = (l.words || []).filter(x => dCount(x.text) >= 3), bx = (ws.length ? ws : [l]).map(x => x.bbox);
+    const x0 = Math.min(...bx.map(b => b.x0)), y0 = Math.min(...bx.map(b => b.y0)), x1 = Math.max(...bx.map(b => b.x1)), y1 = Math.max(...bx.map(b => b.y1));
+    const h = y1 - y0, pad = Math.round(h * 0.4);
+    const sx = Math.max(0, x0 - pad), sy = Math.max(0, y0 - pad), sw = Math.min(cv.width, x1 + pad) - sx, sh = Math.min(cv.height, y1 + pad) - sy;
+    if (sw < 10 || sh < 5) continue;
+    const k = Math.max(1, 100 / sh), c = document.createElement('canvas'); c.width = Math.round(sw * k); c.height = Math.round(sh * k);
+    const x = c.getContext('2d', { willReadFrequently:true }); x.imageSmoothingQuality = 'high'; x.drawImage(cv, sx, sy, sw, sh, 0, 0, c.width, c.height);
+    // xám + kéo giãn tương phản (nền thẻ có hoa văn màu)
+    const d = x.getImageData(0, 0, c.width, c.height), p = d.data; let mn = 255, mx = 0;
+    for (let i = 0; i < p.length; i += 4){ const g = Math.min(p[i], p[i + 1], p[i + 2]); p[i] = g; if (g < mn) mn = g; if (g > mx) mx = g; }
+    for (let i = 0; i < p.length; i += 4){ const g = Math.max(0, Math.min(255, (p[i] - mn) * 255 / ((mx - mn) || 1) * 1.15 - 10)); p[i] = p[i + 1] = p[i + 2] = g; }
+    x.putImageData(d, 0, 0);
+    let t = '';
+    try { await w.setParameters({ tessedit_char_whitelist:'0123456789', tessedit_pageseg_mode:'7' }); t = (await w.recognize(c)).data.text; }
+    finally { await w.setParameters({ tessedit_char_whitelist:'', tessedit_pageseg_mode:'3' }); }
+    const ds = t.replace(/\D/g, '');
+    if (ds.length === 12) return ds;
+    if (ds.length > 12){ const m = ds.match(/0\d{11}$/) || ds.match(/\d{12}$/); if (m) return m[0]; }
+  }
+  return '';
 }
 // Mã QR theo đúng mẫu CCCD: số|CMND cũ|họ tên|ddmmyyyy|giới tính|địa chỉ|ngày cấp
 function ltReadForm(){
@@ -1321,7 +1357,8 @@ async function ltGot(raw, src){
 async function ltFromBlob(blob){
   if (!blob) return;
   lt.busy = true; lt.msg = ''; render();
-  const url = URL.createObjectURL(blob), img = new Image();
+  ltDropImg();
+  const url = URL.createObjectURL(blob), img = new Image(); let keep = false;
   try {
     await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
     lt.raw = ''; lt.svg = ''; lt.form = null; lt.busy = 'Đang đọc mã QR…'; render();
@@ -1332,10 +1369,12 @@ async function ltFromBlob(blob){
     let r = null; try { r = await ocrCard(img); } catch(e){}
     lt.form = r ? r.f : { id:'', name:'', dob:'', sex:'', addr:'' };
     lt.msg = r ? '' : 'Không đọc được chữ trên ảnh này. Gõ tay các ô bên dưới, hoặc nhờ khách chụp lại rõ hơn.';
+    lt.img = url; keep = true;   // giữ ảnh trong bộ nhớ tạm để so khi sửa (không lưu đi đâu; Xóa là mất)
   } catch(e){ lt.msg = 'Không mở được ảnh này hoặc không tải được phần đọc (kiểm tra mạng).'; }
-  finally { URL.revokeObjectURL(url); }
+  finally { if (!keep) URL.revokeObjectURL(url); }
   lt.busy = false; render();
 }
+function ltDropImg(){ if (lt.img){ URL.revokeObjectURL(lt.img); lt.img = ''; } }
 function ltStop(){
   if (ltTimer){ clearTimeout(ltTimer); ltTimer = null; }
   if (ltStream){ ltStream.getTracks().forEach(t => t.stop()); ltStream = null; }
@@ -1357,6 +1396,7 @@ function vLuuTru(){
   </div>
   ${lt.form ? `<div class="card" style="margin-bottom:14px">
     <h3 style="margin-bottom:4px">Kiểm tra lại thông tin</h3>
+    ${lt.img ? `<img src="${lt.img}" alt="" class="lt-img" data-act="ltImgBig">` : ''}
     <p class="muted small" style="margin:0 0 10px">${lt.form.id || lt.form.name ? 'App đọc từ chữ in trên thẻ, hay sai dấu ở họ tên. Sửa cho đúng với thẻ' : 'Gõ theo thẻ'} rồi bấm <b>Tạo mã QR</b>.</p>
     <div class="grid2"><label class="f">Số CCCD<input id="lt-id" inputmode="numeric" maxlength="12" value="${esc(lt.form.id)}" placeholder="12 số"></label>
     <label class="f">Ngày sinh<input id="lt-dob" inputmode="numeric" maxlength="10" value="${esc(lt.form.dob)}" placeholder="dd/mm/yyyy"></label></div>
@@ -2344,12 +2384,13 @@ const A = {
       toast('Bộ nhớ tạm chưa có ảnh. Trong Zalo nhấn giữ ảnh CCCD → Sao chép, rồi bấm lại.', true);
     } catch(e){ toast('Chưa dán được ảnh (máy không cho phép). Hãy dùng “Chọn ảnh”.', true); }
   },
-  ltClear: () => { lt = { raw:'', svg:'', msg:'', busy:false, form:null, src:'' }; render(); },
-  ltManual: () => { lt = { raw:'', svg:'', msg:'', busy:false, form:{ id:'', name:'', dob:'', sex:'', addr:'' }, src:'' }; render(); setTimeout(() => { const e = $('#lt-id'); if (e) e.focus(); }, 50); },
+  ltClear: () => { ltDropImg(); lt = { raw:'', svg:'', msg:'', busy:false, form:null, src:'' }; render(); },
+  ltImgBig: () => { if (lt.img) openModal(`<div class="lt-big"><img src="${lt.img}" alt="" style="width:100%;border-radius:10px"><button class="btn" type="button" data-act="close" style="margin-top:12px">Đóng</button></div>`, { nofocus:true }); },
+  ltManual: () => { ltDropImg(); lt = { raw:'', svg:'', msg:'', busy:false, form:{ id:'', name:'', dob:'', sex:'', addr:'' }, src:'' }; render(); setTimeout(() => { const e = $('#lt-id'); if (e) e.focus(); }, 50); },
   ltSex: d => { ltReadForm(); lt.form.sex = d.v; render(); },
   ltMake: async () => {
     const f = ltReadForm(); if (!f) return;
-    if (!/^\d{12}$/.test(f.id)) return toast('Số CCCD phải đủ 12 chữ số.', true);
+    if (!/^\d{12}$/.test(f.id)) return toast(`Số CCCD đang có ${f.id.length} số, cần đủ 12. So với ảnh rồi sửa ô Số CCCD.`, true);
     if (f.name.length < 3) return toast('Nhập họ và tên.', true);
     if (!/^\d{2}\/\d{2}\/\d{4}$/.test(f.dob)) return toast('Ngày sinh ghi dạng dd/mm/yyyy, ví dụ 05/03/1990.', true);
     if (!f.sex) return toast('Chọn giới tính Nam hoặc Nữ.', true);
