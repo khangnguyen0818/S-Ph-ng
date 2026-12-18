@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
-<script src="config.js?v=202612182310"></script><title>Sổ Phòng</title></head><body>
+<script src="config.js?v=202612182329"></script><title>Sổ Phòng</title></head><body>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -201,7 +201,21 @@ label.f > input,label.f > select,label.f > textarea{color:var(--ink);font-size:1
 .re-bar .red{color:var(--st-late);font-weight:700} .re-bar .okc{color:var(--st-in);font-weight:700} .re-bar .grow{flex:1}
 .sel-ci{position:absolute;top:3px;bottom:3px;border:2px solid var(--st-in);background:color-mix(in srgb,var(--st-in) 28%,transparent);border-radius:6px;pointer-events:none;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--text);z-index:1}
 .sel-bar{border-color:var(--st-in)}
-.lt-img{display:block;width:100%;max-height:260px;object-fit:contain;border-radius:10px;margin:6px 0 8px;background:#0001;cursor:zoom-in}
+.chip.lt-miss{background:color-mix(in srgb,var(--st-late) 16%,transparent);color:var(--st-late)}
+.chip.lt-part{background:color-mix(in srgb,#E0A100 18%,transparent);color:#B07D00}
+.chip.lt-ok,.lt-okt{color:var(--st-in)} .chip.lt-ok{background:color-mix(in srgb,var(--st-in) 14%,transparent)}
+.lt-g{flex-wrap:wrap}
+.ltov{position:fixed;inset:0;z-index:55;background:var(--bg);display:flex;flex-direction:column;overflow:auto;padding-top:env(safe-area-inset-top,0px)}
+.ltov-top{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--surface)}
+.ltov-b{flex:1;display:flex;flex-direction:column;align-items:center;padding:12px;text-align:center}
+.ltov-qr svg{width:min(86vw,440px);height:auto;background:#fff;border-radius:8px}
+.ltov-stay{display:flex;gap:10px;margin-top:14px;width:100%;max-width:520px}
+.ltov-stay>div{flex:1;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:10px;display:flex;flex-direction:column;align-items:center;gap:2px}
+.ltov-stay b{font-size:26px;line-height:1.2}
+.ltov-cp{display:flex;align-items:center;gap:10px;width:100%;max-width:520px;border-bottom:1px solid var(--line);padding:8px 2px;text-align:left}
+.ltov-cp span{min-width:92px} .ltov-cp b{flex:1;font-size:17px}
+.ltov-f{display:flex;gap:10px;justify-content:flex-end;padding:12px 14px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);background:var(--surface)}
+.ltov-f .btn{flex:1;max-width:260px;min-height:48px;font-size:16px}
 .lt-qr{display:flex;justify-content:center;margin:12px auto 0;cursor:pointer}
 .lt-qr svg{width:min(260px,70vw);height:auto;border-radius:8px}
 .lt-big{display:flex;flex-direction:column;align-items:center;padding:18px 12px;text-align:center}
@@ -689,11 +703,14 @@ function vToday(){
   const hkH = hs.filter(h => can(h.id, 'donphong'));
   const dirty = hkItems(hkH).filter(i => i.cat <= 2 || i.cat === 4);   // gồm cả phòng khách yêu cầu dọn
   const multi = hs.length > 1;
+  // Khai báo lưu trú: khách qua đêm / theo đêm đang ở hoặc đến hôm nay mà chưa có CCCD
+  const ltMiss = b => can(b.houseId, 'khach') && ltOvernight(b) && !ltCnt(b).n;
+  const ltMissN = bs.filter(b => (b.status === 'inhouse' || (b.status === 'booked' && b.ci < E)) && ltMiss(b)).length;
   const roomCell = b => { const h = H(b.houseId), r = RM(h, b.roomId); return `<span class="rtag">${esc(r ? r.name : '?')}</span>`; };
   const hc = b => multi ? `<span class="chip house">${esc(hName(b.houseId))}</span> ` : '';
   const arrRow = b => { const h = H(b.houseId), r = RM(h, b.roomId), late = b.ci < now; return `<div class="li click" data-act="openBk" data-id="${b.id}">
       <div class="when">${fT(b.ci)}</div>${roomCell(b)}
-      <div class="main"><b>${esc(guestName(b))}</b><span class="small muted">${hc(b)}${srcBadge(b.source, 'sm')} ${esc(b.source)} · ${BKIND[b.kind]}${late ? ` · <span class="late-text">trễ ${dur(now - b.ci)}</span>` : ''}${r && r.hk !== 'sach' ? ` · <span class="${'hk-' + r.hk}">phòng ${HK[r.hk].toLowerCase()}</span>` : ''}</span></div>
+      <div class="main"><b>${esc(guestName(b))}</b><span class="small muted">${hc(b)}${srcBadge(b.source, 'sm')} ${esc(b.source)} · ${BKIND[b.kind]}${ltMiss(b) ? ' · <span class="late-text">thiếu CCCD</span>' : ''}${late ? ` · <span class="late-text">trễ ${dur(now - b.ci)}</span>` : ''}${r && r.hk !== 'sach' ? ` · <span class="${'hk-' + r.hk}">phòng ${HK[r.hk].toLowerCase()}</span>` : ''}</span></div>
       ${can(b.houseId, 'datphong', 'sua') ? `<button class="btn sm ${notReady(b) ? 'off-btn' : b.infoSent ? '' : 'warn-btn'}" data-act="sendInfo" data-id="${b.id}" title="${notReady(b) ? 'Phòng chưa dọn xong, chưa gửi được' : b.infoSent ? 'Đã gửi lúc ' + fDT(b.infoSent) : 'Chưa gửi thông tin nhận phòng'}">${notReady(b) ? 'Chờ dọn' : b.infoSent ? 'Đã gửi tin' : 'Gửi tin'}</button><button class="btn sm primary" data-act="checkin" data-id="${b.id}">Nhận phòng</button>` : ''}</div>`; };
   const depRow = (b, isOver) => `<div class="li click" data-act="openBk" data-id="${b.id}">
       <div class="when ${isOver ? 'red' : ''}">${fT(b.co)}</div>${roomCell(b)}
@@ -714,6 +731,7 @@ function vToday(){
     <div class="tile"><b>${departures.length}</b><span>Khách sắp trả</span></div>
     ${autoOutOn() ? '' : `<div class="tile ${over.length ? 'warn' : ''}"><b>${over.length}</b><span>Quá giờ trả</span></div>`}
     <div class="tile ${dirty.length ? 'warn' : ''} ${hkH.length ? 'go' : ''}" ${hkH.length ? 'data-act="view" data-v="hk"' : ''}><b>${dirty.length}</b><span>Phòng cần dọn${hkH.length ? ' →' : ''}</span></div>
+    ${ltMissN ? `<div class="tile warn go" data-act="view" data-v="luutru"><b>${ltMissN}</b><span>Thiếu CCCD lưu trú →</span></div>` : ''}
   </div>
   ${over.length ? `<div class="card" style="border-color:var(--st-late);margin-bottom:14px"><div class="sec-head" style="margin-top:0"><h3 class="red">Quá giờ trả phòng</h3></div><div class="list">${over.map(b => depRow(b, true)).join('')}</div></div>` : ''}
   <div class="cols">
@@ -1186,7 +1204,7 @@ function vReport(){
    app lọc ra số CCCD, họ tên, ngày sinh, giới tính, nơi thường trú → tự tạo mã QR cùng mẫu
    mã CCCD (app khai báo đã nhận mã này, người dùng thử 18/12/2026) để máy khác quét.
    Còn nút Quét thẻ (camera) cho khách đưa thẻ thật tại quầy: giữ nguyên mã gốc. Chưa lưu gì lên máy chủ. */
-let lt = { raw:'', svg:'', msg:'', form:null, src:'', text:'' }, ltStream = null, ltTimer = null, ltWake = null, ltRegenT = null;
+let lt = { search:null }, ltStream = null, ltTimer = null, ltWake = null;
 async function qrReader(){
   if ('BarcodeDetector' in window){ try { const f = await BarcodeDetector.getSupportedFormats(); if (f.includes('qr_code')) return { native: new BarcodeDetector({ formats:['qr_code'] }) }; } catch(e){} }
   return { js: await jsQRLib() };
@@ -1355,75 +1373,185 @@ function ltMissing(f){
 function cccdRaw(f){
   return [f.id, '', f.name, (f.dob || '').replace(/\D/g, ''), f.sex, f.addr || '', ''].join('|');
 }
-function ltReadForm(){
-  if (!lt.form) return null;
-  const g = id => { const e = $('#' + id); return e ? e.value.trim() : null; };
-  const id = g('lt-id'), name = g('lt-name'), dob = g('lt-dob'), addr = g('lt-addr');
-  if (id !== null) lt.form.id = id.replace(/\D/g, '');
-  if (name !== null) lt.form.name = name.replace(/\s+/g, ' ').toUpperCase().replace(/\|/g, ' ');
-  if (dob !== null){ const d = dob.replace(/\D/g, ''); lt.form.dob = d.length === 8 ? d.slice(0, 2) + '/' + d.slice(2, 4) + '/' + d.slice(4) : dob; }
-  if (addr !== null) lt.form.addr = addr.replace(/\|/g, ' ');
-  return lt.form;
-}
-// Tạo (lại) mã từ các ô; chỉ cập nhật khung mã, không vẽ lại cả trang (đang gõ không bị mất bàn phím)
-async function ltRegen(){
-  if (!lt.form) return;
-  const miss = ltMissing(lt.form);
-  if (miss.length){ lt.raw = ''; lt.svg = ''; }
-  else { const raw = cccdRaw(lt.form); if (raw !== lt.raw){ lt.raw = raw; try { lt.svg = await qrSvg(raw); } catch(e){ lt.svg = ''; lt.msg = 'Không vẽ được mã (mất mạng?). Thử lại sau.'; } } }
-  const box = $('#lt-qrbox'); if (box) box.innerHTML = ltQrBox();
-}
-function ltQrBox(){
-  if (!lt.form) return '';
-  const miss = ltMissing(lt.form);
-  if (miss.length) return `<div class="err">Chưa đủ thông tin: <b>${miss.map(k => LT_NEED[k]).join(', ')}</b>. Sửa ở ô bên dưới (so với ảnh thẻ), mã sẽ tự hiện.</div>`;
-  return lt.svg ? `<div class="lt-qr" data-act="ltBig">${lt.svg}</div>
-    <div class="row" style="gap:8px;justify-content:center;margin-top:10px"><button class="btn primary" data-act="ltBig">Hiện to để quét</button><button class="btn" data-act="ltClear">Khách tiếp theo</button></div>` : '<div class="note">Đang tạo mã…</div>';
-}
-async function ltFromText(text){
-  text = String(text || '').trim();
-  if (!text){ toast('Chưa có chữ để dán. Sao chép chữ trên ảnh CCCD trước.', true); return; }
-  lt = { raw:'', svg:'', msg:'', form: parseIdText(text), src:'form', text };
-  if (!lt.form.id && !lt.form.name && !lt.form.dob) lt.msg = 'Chữ vừa dán không giống chữ trên CCCD. Kiểm tra lại đã sao chép đúng ảnh mặt trước chưa.';
-  ui.view = 'luutru'; render();
-  await ltRegen();
-}
-async function ltGot(raw){
-  lt = { raw, svg:'', msg:'', form:null, src:'qr', text:'' };
-  try { lt.svg = await qrSvg(raw); } catch(e){ lt.svg = ''; lt.msg = 'Đọc được mã nhưng không vẽ lại được (mất mạng?). Thử lại sau.'; }
-  if (!parseCccd(raw)) lt.msg = 'Mã đọc được không phải mã CCCD.';
-  ui.view = 'luutru'; render();
-}
 function ltStop(){
   if (ltTimer){ clearTimeout(ltTimer); ltTimer = null; }
   if (ltStream){ ltStream.getTracks().forEach(t => t.stop()); ltStream = null; }
   if (ltWake){ try { ltWake.release(); } catch(e){} ltWake = null; }
 }
+/* ---- Bước 2 (18/12/2026): khách lưu trú gắn với từng lượt đặt, lưu ở trang "KhachLuuTru" (chỉ tải khi cần) ----
+   Khách qua đêm / theo đêm bắt buộc có CCCD (nhắc "Thiếu CCCD"); khách theo giờ không bắt buộc.
+   Mã QR hiện ra kèm Phòng + Ngày đi dự kiến (app khai báo không đọc được 2 thông tin này từ mã → lễ tân chọn tay). */
+let GU = {}, ltEdit = null, ltSeq = null, ltDelArm = null;
+const ltOvernight = b => b.kind === 'dem' || b.kind === 'quadem';
+const ltCnt = b => b.lt || { n:0, d:0 };
+const gQrRaw = g => g.raw || cccdRaw({ id:g.idNo, name:g.name, dob:g.dob, sex:g.sex, addr:g.addr });
+async function loadGuests(ids){
+  ids = [...new Set(ids)].filter(Boolean); if (!ids.length) return true;
+  const r = await rpc('getGuests', { bookingIds: ids });
+  if (r.auth){ signOut(r.err); return false; }
+  if (r.err){ toast(r.err, true); return false; }
+  ids.forEach(id => { GU[id] = []; });
+  (r.guests || []).forEach(g => (GU[g.bookingId] = GU[g.bookingId] || []).push(g));
+  return true;
+}
+// Gọi máy chủ mà KHÔNG đóng hộp thoại đơn đang mở
+async function gRpc(action, payload, quiet){
+  document.body.classList.add('busy');
+  const r = await rpc(action, payload);
+  document.body.classList.remove('busy');
+  if (r.auth){ signOut(r.err); return null; }
+  if (r.err){ toast(r.err, true); return null; }
+  if (r.data) applyData(r.data);
+  if (r.msg && !quiet) toast(r.msg);
+  return r;
+}
+function ltRefresh(bid){
+  const el = $('#lt-bk');
+  if (el && (!bid || el.dataset.b === bid)){ const b = S.bookings.find(x => x.id === el.dataset.b); if (b) el.innerHTML = ltBkHtml(b); }
+  if (ui.view === 'luutru' && !$('#modal').childElementCount && !$('#ltov')) render();
+}
+function ltStatus(b){
+  const c = ltCnt(b);
+  if (!c.n) return ltOvernight(b) ? '<span class="chip lt-miss">Thiếu CCCD</span>' : '';
+  return c.d >= c.n ? `<span class="chip lt-ok">✓ Đã khai ${c.n}</span>` : `<span class="chip lt-part">Đã khai ${c.d}/${c.n}</span>`;
+}
+function ltBkHtml(b){
+  const h = H(b.houseId), gs = GU[b.id], need = ltOvernight(b);
+  const canAdd = can(h.id, 'khach', 'them'), canEd = can(h.id, 'khach', 'sua'), canDel = can(h.id, 'khach', 'xoa');
+  if (ltEdit && ltEdit.bid === b.id) return ltFormHtml();
+  const head = `<div class="row" style="align-items:center;gap:8px"><h3 style="margin:0">Khách lưu trú</h3>${need ? ltStatus(b) : '<span class="muted small">khách theo giờ: không bắt buộc</span>'}</div>`;
+  if (!gs) return head + '<div class="muted small" style="margin-top:6px">Đang tải danh sách khách…</div>';
+  const rows = gs.map(g => `<div class="li lt-g">
+      <div class="main"><b>${esc(g.name)}</b><span class="small muted">${g.kind === 'passport' ? 'Hộ chiếu ' + esc(g.idNo) + ' · ' + esc(g.nat) : 'CCCD ' + esc(g.idNo)} · ${esc(g.dob)} · ${esc(g.sex)}${g.declared ? ' · <span class="lt-okt">✓ đã khai</span>' : ''}</span></div>
+      <button class="btn sm primary" data-act="gShow" data-b="${b.id}" data-id="${g.id}">${g.kind === 'passport' ? 'Xem' : 'Mã QR'}</button>
+      ${canEd ? `<button class="btn sm" data-act="gEdit" data-b="${b.id}" data-id="${g.id}">Sửa</button>` : ''}
+      ${canDel ? `<button class="btn sm ${ltDelArm === g.id ? 'danger' : ''}" data-act="gDel" data-b="${b.id}" data-id="${g.id}">${ltDelArm === g.id ? 'Bấm lần nữa để xóa' : 'Xóa'}</button>` : ''}</div>`).join('');
+  return `${head}<div class="list" style="margin-top:6px">${rows || `<div class="muted small">${need ? 'Chưa có thông tin khách. Dán chữ CCCD của từng người vào đây.' : 'Chưa có. Khách theo giờ không cần, chỉ thêm khi muốn lưu lại.'}</div>`}</div>
+    ${canAdd ? `<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn primary" data-act="gPaste" data-b="${b.id}">📋 Dán chữ CCCD</button><button class="btn" data-act="gCam" data-b="${b.id}">📷 Quét thẻ</button><button class="btn" data-act="gForeign" data-b="${b.id}">+ Khách nước ngoài</button></div>
+    <textarea class="lt-paste" data-b="${b.id}" rows="1" placeholder="Hoặc nhấn giữ vào đây → Dán" style="width:100%;margin-top:8px"></textarea>` : ''}`;
+}
+function ltFormHtml(){
+  const e = ltEdit, g = e.g, pp = g.kind === 'passport', NM = { id: pp ? 'Số hộ chiếu' : 'Số CCCD', name:'Họ tên', dob:'Ngày sinh', sex:'Giới tính' };
+  const bad = k => (e.miss || []).includes(k) ? ' style="border-color:var(--st-late)"' : '';
+  return `<h3 style="margin:0 0 6px">${g.id ? 'Sửa thông tin khách' : pp ? 'Thêm khách nước ngoài' : 'Kiểm tra thông tin CCCD'}</h3>
+    ${e.miss && e.miss.length ? `<div class="err" style="margin-bottom:8px">Chưa đọc được: <b>${e.miss.map(k => NM[k]).join(', ')}</b>. So với ảnh thẻ rồi điền.</div>` : ''}
+    <div class="grid2"><label class="f">${NM.id}<input id="ge-id" ${pp ? 'autocapitalize="characters"' : 'inputmode="numeric" maxlength="12"'} value="${esc(g.idNo || '')}"${bad('id')}></label>
+    <label class="f">Ngày sinh<input id="ge-dob" data-inp="dobFmt" inputmode="numeric" maxlength="10" placeholder="dd/mm/yyyy" value="${esc(g.dob || '')}"${bad('dob')}></label></div>
+    <label class="f">Họ và tên${pp ? ' (như trên hộ chiếu)' : ''}<input id="ge-name" autocapitalize="characters" value="${esc(g.name || '')}"${bad('name')}></label>
+    <div class="f">Giới tính<div class="row" style="gap:8px;margin-top:4px">${['Nam', 'Nữ'].map(s => `<button type="button" class="btn ${g.sex === s ? 'primary' : ''}" data-act="geSex" data-v="${s}"${bad('sex')}>${s}</button>`).join('')}</div></div>
+    ${pp ? `<label class="f">Quốc tịch<input id="ge-nat" value="${esc(g.nat || '')}" placeholder="Ví dụ: Hàn Quốc"></label>` : `<label class="f">Nơi thường trú (không bắt buộc)<input id="ge-addr" value="${esc(g.addr || '')}"></label>`}
+    <div class="row" style="gap:8px;margin-top:10px"><button class="btn primary" data-act="geSave">Lưu</button><button class="btn" data-act="geCancel">Hủy</button></div>`;
+}
+function geRead(){
+  if (!ltEdit) return null; const g = ltEdit.g, v = id => { const el = $('#' + id); return el ? el.value.trim() : null; };
+  const id = v('ge-id'), name = v('ge-name'), dob = v('ge-dob'), nat = v('ge-nat'), addr = v('ge-addr');
+  if (id !== null) g.idNo = g.kind === 'passport' ? id.toUpperCase().replace(/[^A-Z0-9]/g, '') : id.replace(/\D/g, '');
+  if (name !== null) g.name = name.replace(/\s+/g, ' ').toUpperCase();
+  if (dob !== null){ const d = dob.replace(/\D/g, ''); g.dob = d.length === 8 ? d.slice(0, 2) + '/' + d.slice(2, 4) + '/' + d.slice(4) : dob; }
+  if (nat !== null) g.nat = nat; if (addr !== null) g.addr = addr;
+  return g;
+}
+async function gSave(bid, g){
+  const r = await gRpc('saveGuest', { bookingId: bid, guest: g });
+  if (!r) return false;
+  ltEdit = null; await loadGuests([bid]); ltRefresh(bid);
+  return true;
+}
+// Dán chữ CCCD vào một lượt đặt: đủ 4 thông tin thì lưu luôn, thiếu thì mở ô để sửa
+async function gFromText(bid, text){
+  text = String(text || '').trim();
+  if (!text) return toast('Chưa có chữ để dán. Sao chép chữ trên ảnh CCCD (Google Lens) trước.', true);
+  const f = parseIdText(text), miss = ltMissing(f);
+  if (!f.id && !f.name && !f.dob) return toast('Chữ vừa dán không giống chữ trên CCCD. Kiểm tra đã sao chép đúng ảnh mặt trước chưa.', true);
+  const g = { kind:'cccd', idNo:f.id, name:f.name, dob:f.dob, sex:f.sex, addr:f.addr, raw:'' };
+  if (miss.length || !$('#lt-bk')){
+    if (miss.length){ ltEdit = { bid, g, miss }; }
+    if (!$('#lt-bk')) openBooking(bid); else ltRefresh(bid);
+    if (miss.length) return;
+  }
+  await gSave(bid, g);
+}
+/* Màn hình khai báo lần lượt: mã QR to + Phòng + Ngày đi dự kiến; "Đã khai, tiếp" đánh dấu rồi sang người kế */
+function ltSeqOpen(list, i){
+  if (!list.length) return toast('Không còn ai cần khai báo.');
+  ltSeq = { list, i: i || 0, done: 0 };
+  try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(w => { ltWake = w; }, () => {}); } catch(e){}
+  ltSeqDraw();
+}
+async function ltSeqDraw(){
+  let ov = $('#ltov'); if (!ov){ ov = document.createElement('div'); ov.id = 'ltov'; ov.className = 'ltov'; document.body.appendChild(ov); }
+  const it = ltSeq && ltSeq.list[ltSeq.i]; if (!it) return ltSeqClose();
+  const { g, b } = it, h = H(b.houseId), r = RM(h, b.roomId), pp = g.kind === 'passport', last = ltSeq.i + 1 >= ltSeq.list.length;
+  const cp = (lbl, v) => `<div class="ltov-cp"><span class="muted small">${lbl}</span><b>${esc(v || '—')}</b>${v ? `<button class="btn sm" data-act="cpText" data-v="${esc(v)}">Chép</button>` : ''}</div>`;
+  const stay = `<div class="ltov-stay"><div><span class="muted small">Phòng</span><b>${esc(r ? r.name : '?')}</b><span class="muted small">${esc(h.name)}</span></div><div><span class="muted small">Ngày đi dự kiến</span><b>${fDY(b.co)}</b><span class="muted small">${fT(b.co)}</span></div></div>`;
+  ov.innerHTML = `<div class="ltov-top"><b>Khai báo lưu trú</b><span class="muted">${ltSeq.i + 1}/${ltSeq.list.length}</span><span class="grow"></span><button class="btn sm" data-act="ltSeqClose">Đóng</button></div>
+    <div class="ltov-b">${pp ? `<div class="note" style="margin-bottom:8px">Khách nước ngoài: không có mã QR, chép từng ô sang app khai báo.</div>${cp('Số hộ chiếu', g.idNo)}${cp('Họ tên', g.name)}${cp('Ngày sinh', g.dob)}${cp('Giới tính', g.sex)}${cp('Quốc tịch', g.nat)}`
+      : `<div class="ltov-qr" id="ltov-qr"><div class="muted">Đang tạo mã…</div></div><div class="lt-name">${esc(g.name)}</div><div class="muted">CCCD ${esc(g.idNo)}</div>`}
+      ${stay}${g.declared ? `<div class="lt-okt" style="margin-top:8px">✓ Đã đánh dấu khai báo lúc ${fDT(g.declared)}</div>` : ''}</div>
+    <div class="ltov-f">${g.declared ? '' : `<button class="btn" data-act="ltSeqSkip">${last ? 'Để sau' : 'Bỏ qua'}</button>`}<button class="btn primary" data-act="ltSeqDone">${g.declared ? (last ? 'Xong' : 'Tiếp') : (last ? 'Đã khai, xong' : 'Đã khai, tiếp')}</button></div>`;
+  if (!pp){ try { const svg = await qrSvg(gQrRaw(g)); const q = $('#ltov-qr'); if (q && ltSeq && ltSeq.list[ltSeq.i] === it) q.innerHTML = svg; } catch(e){ const q = $('#ltov-qr'); if (q) q.innerHTML = '<div class="err">Không vẽ được mã (mất mạng?). Thử lại.</div>'; } }
+}
+function ltSeqClose(){
+  const ov = $('#ltov'); if (ov) ov.remove();
+  if (ltSeq && ltSeq.done) toast(`Đã đánh dấu khai báo ${ltSeq.done} người.`);
+  ltSeq = null;
+  if (ltWake){ try { ltWake.release(); } catch(e){} ltWake = null; }
+  ltRefresh();
+}
+// Quét mã QR trên thẻ thật bằng camera (khách tại quầy): giữ nguyên mã gốc
+async function ltCamScan(onRaw){
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return toast('Máy này không mở được camera trong app. Hãy dán chữ CCCD.', true);
+  openModal(`${mHead('Quét mã QR trên CCCD')}<div class="modal-b"><video id="lt-video" playsinline muted autoplay style="width:100%;border-radius:12px;background:#000"></video><p class="muted small">Đưa mã QR (góc trên bên phải mặt trước CCCD) vào giữa khung, giữ yên 1–2 giây.</p></div>`, { nofocus:true });
+  try { ltStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode:'environment', width:{ ideal:1280 } }, audio:false }); }
+  catch(e){ closeModal(); return toast('Không mở được camera. Hãy cho phép app dùng camera, hoặc dán chữ CCCD.', true); }
+  const v = $('#lt-video'); if (!v){ ltStop(); return; }
+  v.srcObject = ltStream; try { await v.play(); } catch(e){}
+  let R; try { R = await qrReader(); } catch(e){ closeModal(); return toast('Không tải được phần đọc mã (kiểm tra mạng).', true); }
+  const cv = document.createElement('canvas'), x = cv.getContext('2d', { willReadFrequently:true });
+  const tick = async () => {
+    if (!ltStream || !$('#lt-video')) return;
+    if (v.videoWidth){ const k = Math.min(1, 900 / v.videoWidth); cv.width = Math.round(v.videoWidth * k); cv.height = Math.round(v.videoHeight * k); x.drawImage(v, 0, 0, cv.width, cv.height);
+      const raw = await detectOn(R, cv, x); if (raw){ closeModal(); return onRaw(raw); } }
+    ltTimer = setTimeout(tick, 200);
+  };
+  tick();
+}
+// Lượt cần khai báo của 1 ngày: khách qua đêm / theo đêm đến trong ngày; hôm nay thì thêm khách đang ở còn thiếu / chưa khai
+function ltDayBookings(day){
+  const hs = housesWith('khach'), ids = new Set(hs.map(h => h.id)), end = day + DAY, today = sod(Date.now());
+  const bs = S.bookings.filter(b => ids.has(b.houseId) && ltOvernight(b) && isActive(b) && b.status !== 'block');
+  const arr = bs.filter(b => b.ci >= day && b.ci < end);
+  const prev = day === today ? bs.filter(b => b.ci < day && b.status === 'inhouse' && (!ltCnt(b).n || ltCnt(b).d < ltCnt(b).n)) : [];
+  return { arr, prev };
+}
 function vLuuTru(){
-  const f = lt.form, c = lt.src === 'qr' && lt.raw ? parseCccd(lt.raw) : null, miss = f ? ltMissing(f) : [];
-  const bad = k => miss.includes(k) ? ' style="border-color:var(--st-late)"' : '';
-  return `<div class="sec-head"><h2>Lưu trú</h2><span class="muted small">dán chữ trên CCCD → hiện mã QR để app khai báo quét</span></div>
+  const hs = housesWith('khach'), today = sod(Date.now()), day = ui.ltDay || today, multi = hs.length > 1;
+  const { arr, prev } = ltDayBookings(day), all = arr.concat(prev);
+  const left = all.reduce((s, b) => s + Math.max(0, ltCnt(b).n - ltCnt(b).d), 0), miss = all.filter(b => !ltCnt(b).n).length;
+  const roomN = b => { const r = RM(H(b.houseId), b.roomId); return r ? r.name : '?'; };
+  const row = b => `<div class="li">
+      <span class="rtag">${esc(roomN(b))}</span>
+      <div class="main click" data-act="openBk" data-id="${b.id}"><b>${esc(guestName(b))}</b><span class="small muted">${multi ? esc(hName(b.houseId)) + ' · ' : ''}${fDT(b.ci)} → ${fD(b.co)} · ${BKIND[b.kind]}</span></div>
+      ${ltStatus(b)}
+      ${can(b.houseId, 'khach', 'them') ? `<button class="btn sm ${ltCnt(b).n ? '' : 'primary'}" data-act="gPaste" data-b="${b.id}">📋 Dán CCCD</button>` : ''}</div>`;
+  const byRoom = (a, b) => a.houseId === b.houseId ? roomN(a).localeCompare(roomN(b), 'vi', { numeric:true }) : hName(a.houseId).localeCompare(hName(b.houseId), 'vi');
+  const s = lt.search;
+  return `<div class="sec-head"><h2>Lưu trú</h2><span class="muted small">khách qua đêm / theo đêm cần khai báo</span></div>
   <div class="card" style="margin-bottom:14px">
-    <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn primary" data-act="ltPasteText">📋 Dán chữ CCCD</button><button class="btn" data-act="ltCam">📷 Quét thẻ thật</button></div>
-    <textarea id="lt-text" rows="2" placeholder="Hoặc nhấn giữ vào đây → Dán" style="width:100%;margin-top:10px"></textarea>
-    <p class="muted small" style="margin:8px 0 0">Mở ảnh CCCD trong Zalo → <b>Google Lens</b> (iPhone: nhấn giữ vào chữ trên ảnh) → <b>Chọn tất cả → Sao chép</b>, rồi bấm <b>Dán chữ CCCD</b>.</p>
-    ${lt.msg ? `<div class="err" style="margin-top:10px">${esc(lt.msg)}</div>` : ''}
+    <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap">
+      <button class="btn sm" data-act="ltDay" data-d="-1">‹</button><b>${WD[new Date(day).getDay()]} ${fDY(day)}</b><button class="btn sm" data-act="ltDay" data-d="1">›</button>
+      ${day !== today ? '<button class="btn sm" data-act="ltDay" data-d="0">Hôm nay</button>' : ''}<span class="grow"></span>
+      <button class="btn primary" data-act="ltSeqStart" ${left ? '' : 'disabled'}>▶ Khai báo lần lượt${left ? ` (${left} người)` : ''}</button>
+    </div>
+    ${miss ? `<div class="err" style="margin-top:10px">${miss} lượt chưa có CCCD. Bấm <b>📋 Dán CCCD</b> ở từng dòng.</div>` : ''}
   </div>
-  ${f ? `<div class="card" style="margin-bottom:14px">
-    <div id="lt-qrbox">${ltQrBox()}</div>
-    <h3 style="margin:14px 0 6px">Kiểm tra nhanh với ảnh thẻ</h3>
-    <div class="grid2"><label class="f">Số CCCD<input id="lt-id" data-inp="ltF" inputmode="numeric" maxlength="12" value="${esc(f.id)}" placeholder="12 số"${bad('id')}></label>
-    <label class="f">Ngày sinh<input id="lt-dob" data-inp="ltDob" inputmode="numeric" maxlength="10" value="${esc(f.dob)}" placeholder="dd/mm/yyyy"${bad('dob')}></label></div>
-    <label class="f">Họ và tên<input id="lt-name" data-inp="ltF" autocapitalize="characters" value="${esc(f.name)}" placeholder="NGUYỄN VĂN A"${bad('name')}></label>
-    <div class="f">Giới tính<div class="row" style="gap:8px;margin-top:4px">${['Nam', 'Nữ'].map(s => `<button type="button" class="btn ${f.sex === s ? 'primary' : ''}" data-act="ltSex" data-v="${s}"${miss.includes('sex') ? ' style="border-color:var(--st-late)"' : ''}>${s}</button>`).join('')}</div></div>
-    <label class="f">Nơi thường trú (không bắt buộc)<input id="lt-addr" data-inp="ltF" value="${esc(f.addr)}"></label>
-    ${lt.text ? `<details style="margin-top:8px"><summary class="muted small">Xem chữ đã dán</summary><pre class="small" style="white-space:pre-wrap;margin:6px 0 0">${esc(lt.text)}</pre></details>` : ''}
-  </div>` : ''}
-  ${c ? `<div class="card">
-    <dl class="kv"><dt>Số CCCD</dt><dd><b>${esc(c.id)}</b></dd><dt>Họ tên</dt><dd><b>${esc(c.name)}</b></dd><dt>Ngày sinh</dt><dd>${esc(c.dob)}</dd><dt>Giới tính</dt><dd>${esc(c.sex)}</dd>${c.addr ? `<dt>Địa chỉ</dt><dd>${esc(c.addr)}</dd>` : ''}</dl>
-    ${lt.svg ? `<div class="lt-qr" data-act="ltBig">${lt.svg}</div>
-    <div class="row" style="gap:8px;justify-content:center;margin-top:10px"><button class="btn primary" data-act="ltBig">Hiện to để quét</button><button class="btn" data-act="ltClear">Khách tiếp theo</button></div>` : ''}
-  </div>` : ''}`;
+  <div class="card" style="margin-bottom:14px"><div class="sec-head" style="margin-top:0"><h3>Khách đến ${day === today ? 'hôm nay' : fD(day)}</h3><span class="muted small">${arr.length} lượt</span></div>
+    <div class="list">${arr.sort(byRoom).map(row).join('') || '<div class="empty">Không có khách qua đêm / theo đêm đến trong ngày này.</div>'}</div></div>
+  ${prev.length ? `<div class="card" style="margin-bottom:14px"><div class="sec-head" style="margin-top:0"><h3>Đang ở, chưa khai xong</h3><span class="muted small">đến từ hôm trước</span></div><div class="list">${prev.sort(byRoom).map(row).join('')}</div></div>` : ''}
+  <div class="card"><div class="sec-head" style="margin-top:0"><h3>Tìm khách</h3><span class="muted small">theo tên, số CCCD / hộ chiếu, SĐT, phòng · gồm cả khách theo giờ</span></div>
+    <div class="row" style="gap:8px"><input id="lt-q" placeholder="Nhập tên, số CCCD, SĐT hoặc phòng" value="${esc(s ? s.q : '')}" style="flex:1" enterkeyhint="search"><button class="btn primary" data-act="ltSearch">Tìm</button></div>
+    ${s ? (s.busy ? '<div class="muted small" style="margin-top:8px">Đang tìm…</div>' : `<div class="list" style="margin-top:8px">${s.items.map(it => { const b = it.b; return `<div class="li click" data-act="openBk" data-id="${b.id}"><span class="rtag">${esc(roomN(b))}</span><div class="main"><b>${esc(guestName(b))}</b><span class="small muted">${multi ? esc(hName(b.houseId)) + ' · ' : ''}${fD(b.ci)}/${new Date(b.ci).getFullYear()} → ${fD(b.co)} · ${BKIND[b.kind]}${b.guest.phone ? ' · ' + esc(b.guest.phone) : ''}${it.gs.length ? '<br>' + it.gs.map(g => esc(g.name) + ' (' + esc(g.idNo) + ')').join(', ') : ''}</span></div></div>`; }).join('') || '<div class="empty">Không tìm thấy.</div>'}</div>`) : ''}
+  </div>`;
 }
 const VIEWS = { today: vToday, cal: vCal, hk: vHK, report: vReport, luutru: vLuuTru, houses: vHouses, users: vUsers, settings: vSettings, log: vLog, none: vNone };
 
@@ -1658,6 +1786,8 @@ function openBooking(id){
       <div class="modal-f">${canX ? `<button class="btn danger" data-act="delBk" data-id="${b.id}">Mở khóa (xóa)</button>` : ''}<span class="grow"></span>${canE ? `<button class="btn" data-act="editBlock" data-id="${b.id}">Sửa</button>` : ''}<button class="btn primary" data-act="close">Đóng</button></div>`);
   }
   const showG = can(h.id, 'khach'), showM = can(h.id, 'tien'), canE = can(h.id, 'datphong', 'sua'), canX = can(h.id, 'datphong', 'xoa'), canPay = can(h.id, 'tien', 'them');
+  if (ltEdit && ltEdit.bid !== b.id) ltEdit = null; ltDelArm = null;
+  if (showG) setTimeout(() => { if (!GU[b.id]) loadGuests([b.id]).then(() => ltRefresh(b.id)); }, 0);
   const paid = paidOf(b), remain = b.price - paid;
   const early = b.aci && b.aci < b.ci - 15*MIN ? `Nhận sớm ${dur(b.ci - b.aci)}` : '';
   const late = b.aco && b.aco > b.co + 15*MIN ? `Trả muộn ${dur(b.aco - b.co)}` : overdue(b) ? `Đang quá giờ trả ${dur(now - b.co)}` : '';
@@ -1689,6 +1819,7 @@ function openBooking(id){
        <dt>Phòng hiện</dt><dd><span class="pill hk-${r.hk}">${HK[r.hk]}</span>${gateOf(h, r) ? ` · ${esc(gateOf(h, r).name)}` : ''}</dd>
        ${canE && (b.status === 'booked' || b.status === 'inhouse') ? `<dt>Gửi khách</dt><dd>${b.infoSent ? 'đã gửi thông tin lúc ' + fDT(b.infoSent) : '<span class="late-text">chưa gửi thông tin nhận phòng</span>'}</dd>` : ''}
      </dl>
+     ${showG ? `<div class="card" style="padding:12px" id="lt-bk" data-b="${b.id}">${ltBkHtml(b)}</div>` : ''}
      ${showM ? `<div class="card" style="padding:12px"><div class="money"><span>Tiền phòng</span><span>${money(b.price)}</span><span>Tiền cọc${depPctOf(b.price, b.deposit) ? ` (${depPctOf(b.price, b.deposit)}%)` : ''}</span><span>− ${money(b.deposit)}</span>${b.payments.map(p => `<span class="muted">${p.amt < 0 ? 'Hoàn tiền' : 'Đã thu'} · ${esc(p.method)} · ${fDT(p.at)}</span><span>${p.amt < 0 ? '+ ' + money(-p.amt) : '− ' + money(p.amt)}</span>`).join('')}<span class="tot">${remain > 0 ? 'Còn phải thu' : remain < 0 ? 'Thu thừa' : 'Đã thu đủ'}</span><span class="tot ${remain > 0 ? 'red' : ''}">${money(Math.abs(remain))}</span></div>
        ${remain > 0 && b.status !== 'cancelled' ? `<div class="note" style="margin-top:10px"><b>Chuyển khoản:</b> ${esc(h.bank.name)} · ${esc(h.bank.acc)} · ${esc(h.bank.holder)} · Số tiền ${money(remain)} · Nội dung “${esc(qrContent)}”.<br>Bản thật sẽ hiện ảnh mã VietQR có sẵn số tiền.</div>` : ''}</div>` : ''}
    </div>
@@ -2387,35 +2518,78 @@ const A = {
   listMove: d => { ui.listDay = sod(ui.listDay + (+d.d) * DAY + 2*HOUR); render(); },
   listToday: () => { ui.listDay = sod(Date.now()); render(); },
   selCancel: () => { ui.selCi = null; render(); },
-  // ===== Lưu trú: dán chữ CCCD =====
-  ltPasteText: async () => {
-    if (!navigator.clipboard || !navigator.clipboard.readText){ const t = $('#lt-text'); if (t) t.focus(); return toast('Máy này không cho đọc bộ nhớ tạm. Nhấn giữ vào ô bên dưới → Dán.', true); }
-    try { return ltFromText(await navigator.clipboard.readText()); }
-    catch(e){ const t = $('#lt-text'); if (t) t.focus(); toast('Máy chưa cho phép dán. Nhấn giữ vào ô bên dưới → Dán.', true); }
+  // ===== Lưu trú: khách gắn với lượt đặt =====
+  gPaste: async d => {
+    const bid = d.b, fallback = msg => { if (!$('#lt-bk')) openBooking(bid); const t = $('.lt-paste'); if (t) t.focus(); toast(msg, true); };
+    if (!navigator.clipboard || !navigator.clipboard.readText) return fallback('Máy này không cho đọc bộ nhớ tạm. Nhấn giữ vào ô "Hoặc nhấn giữ vào đây" → Dán.');
+    let text = '';
+    try { text = await navigator.clipboard.readText(); } catch(e){ return fallback('Máy chưa cho phép dán. Nhấn giữ vào ô "Hoặc nhấn giữ vào đây" → Dán.'); }
+    gFromText(bid, text);
   },
-  ltClear: () => { lt = { raw:'', svg:'', msg:'', form:null, src:'', text:'' }; render(); window.scrollTo(0, 0); },
-  ltSex: d => { ltReadForm(); lt.form.sex = d.v; render(); ltRegen(); },
-  ltBig: async () => {
-    if (!lt.svg) return; const c = parseCccd(lt.raw);
-    openModal(`<div class="lt-big">${lt.svg}${c ? `<div class="lt-name">${esc(c.name)}</div><div class="muted">${esc(c.id)}</div>` : ''}<button class="btn" type="button" data-act="close" style="margin-top:12px">Đóng</button></div>`, { nofocus:true });
-    try { if (navigator.wakeLock) ltWake = await navigator.wakeLock.request('screen'); } catch(e){}
+  gForeign: d => { ltEdit = { bid: d.b, g: { kind:'passport', idNo:'', name:'', dob:'', sex:'', nat:'' }, miss: [] }; ltRefresh(d.b); },
+  gEdit: d => { const g = (GU[d.b] || []).find(x => x.id === d.id); if (!g) return; ltEdit = { bid: d.b, g: { ...g }, miss: [] }; ltRefresh(d.b); },
+  gDel: async d => {
+    if (ltDelArm !== d.id){ ltDelArm = d.id; ltRefresh(d.b); setTimeout(() => { if (ltDelArm === d.id){ ltDelArm = null; ltRefresh(d.b); } }, 4000); return; }
+    ltDelArm = null;
+    if (await gRpc('delGuest', { id: d.id })){ await loadGuests([d.b]); ltRefresh(d.b); }
   },
-  ltCam: async () => {
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return toast('Máy này không mở được camera trong app. Hãy dùng “Chọn ảnh”.', true);
-    openModal(`${mHead('Quét mã QR trên CCCD')}<div class="modal-b"><video id="lt-video" playsinline muted autoplay style="width:100%;border-radius:12px;background:#000"></video><p class="muted small">Đưa mã QR (góc trên bên phải mặt trước CCCD) vào giữa khung, giữ yên 1–2 giây.</p></div>`, { nofocus:true });
-    try { ltStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode:'environment', width:{ ideal:1280 } }, audio:false }); }
-    catch(e){ closeModal(); return toast('Không mở được camera. Hãy cho phép app dùng camera, hoặc dùng “Chọn ảnh”.', true); }
-    const v = $('#lt-video'); if (!v){ ltStop(); return; }
-    v.srcObject = ltStream; try { await v.play(); } catch(e){}
-    let R; try { R = await qrReader(); } catch(e){ closeModal(); return toast('Không tải được phần đọc mã (kiểm tra mạng).', true); }
-    const cv = document.createElement('canvas'), x = cv.getContext('2d', { willReadFrequently:true });
-    const tick = async () => {
-      if (!ltStream || !$('#lt-video')) return;
-      if (v.videoWidth){ const k = Math.min(1, 900 / v.videoWidth); cv.width = Math.round(v.videoWidth * k); cv.height = Math.round(v.videoHeight * k); x.drawImage(v, 0, 0, cv.width, cv.height);
-        const raw = await detectOn(R, cv, x); if (raw){ closeModal(); return ltGot(raw); } }
-      ltTimer = setTimeout(tick, 200);
-    };
-    tick();
+  gShow: d => { const b = S.bookings.find(x => x.id === d.b), gs = GU[d.b] || []; if (!b) return; ltSeqOpen(gs.map(g => ({ g, b })), Math.max(0, gs.findIndex(g => g.id === d.id))); },
+  gCam: d => ltCamScan(raw => {
+    const c = parseCccd(raw); if (!c) return toast('Mã vừa quét không phải mã CCCD.', true);
+    openBooking(d.b);
+    gSave(d.b, { kind:'cccd', idNo:c.id, name:c.name, dob:c.dob, sex:c.sex, addr:c.addr, raw });
+  }),
+  geSex: d => { geRead(); ltEdit.g.sex = d.v; ltEdit.miss = (ltEdit.miss || []).filter(k => k !== 'sex'); ltRefresh(ltEdit.bid); },
+  geCancel: () => { const bid = ltEdit && ltEdit.bid; ltEdit = null; ltRefresh(bid); },
+  geSave: async () => {
+    const g = geRead(); if (!g) return; const pp = g.kind === 'passport';
+    if (pp ? !/^[A-Z0-9]{5,20}$/.test(g.idNo) : !/^\d{12}$/.test(g.idNo)) return toast(pp ? 'Số hộ chiếu chưa đúng (5–20 chữ và số).' : `Số CCCD đang có ${g.idNo.length} số, cần đủ 12.`, true);
+    if ((g.name || '').length < 2) return toast('Nhập họ tên.', true);
+    if (!/^\d{2}\/\d{2}\/\d{4}$/.test(g.dob || '')) return toast('Ngày sinh: gõ 8 số, ví dụ 05031990.', true);
+    if (!g.sex) return toast('Chọn giới tính Nam hoặc Nữ.', true);
+    if (pp && !g.nat) return toast('Nhập quốc tịch.', true);
+    gSave(ltEdit.bid, g);
+  },
+  ltSeqStart: async () => {
+    const { arr, prev } = ltDayBookings(ui.ltDay || sod(Date.now())), bs = arr.concat(prev).filter(b => ltCnt(b).n > ltCnt(b).d);
+    if (!bs.length) return toast('Không còn ai cần khai báo.');
+    if (!(await loadGuests(bs.map(b => b.id)))) return;
+    const rn = b => { const r = RM(H(b.houseId), b.roomId); return r ? r.name : ''; };
+    bs.sort((a, b) => a.houseId === b.houseId ? rn(a).localeCompare(rn(b), 'vi', { numeric:true }) : hName(a.houseId).localeCompare(hName(b.houseId), 'vi'));
+    ltSeqOpen(bs.flatMap(b => (GU[b.id] || []).filter(g => !g.declared).map(g => ({ g, b }))));
+  },
+  ltSeqClose: () => ltSeqClose(),
+  ltSeqSkip: () => { if (!ltSeq) return; ltSeq.i++; ltSeqDraw(); },
+  ltSeqDone: async () => {
+    if (!ltSeq) return; const it = ltSeq.list[ltSeq.i]; if (!it) return ltSeqClose();
+    if (!it.g.declared){
+      const r = await gRpc('declareGuest', { ids:[it.g.id], on:true }, true); if (!r) return;
+      it.g.declared = Date.now(); ltSeq.done++;
+      const gg = (GU[it.b.id] || []).find(x => x.id === it.g.id); if (gg) gg.declared = it.g.declared;
+    }
+    ltSeq.i++; ltSeqDraw();
+  },
+  cpText: d => {
+    const text = d.v || '', done = () => toast('Đã chép: ' + text);
+    const fb = () => { try { const ta = document.createElement('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); done(); } catch (e) { toast('Không tự chép được.', true); } };
+    try { navigator.clipboard.writeText(text).then(done, fb); } catch (e) { fb(); }
+  },
+  ltDay: d => { const t = sod(Date.now()); ui.ltDay = +d.d === 0 ? t : sod((ui.ltDay || t) + (+d.d) * DAY + 2*HOUR); render(); },
+  ltSearch: async () => {
+    const q = (($('#lt-q') || {}).value || '').trim(); if (q.replace(/\s/g, '').length < 2) return toast('Nhập ít nhất 2 ký tự.', true);
+    lt.search = { q, busy:true, items:[] }; render();
+    const hs = new Set(S.houses.filter(h => can(h.id, 'khach')).map(h => h.id)), nq = noMark(q).replace(/\s+/g, ' '), dq = q.replace(/\D/g, '');
+    const hit = new Map();
+    S.bookings.filter(b => hs.has(b.houseId) && b.kind !== 'khoa').forEach(b => {
+      const r = RM(H(b.houseId), b.roomId);
+      if (noMark(b.guest.name || '').includes(nq) || (dq.length >= 4 && String(b.guest.phone || '').replace(/\D/g, '').includes(dq)) || (r && noMark(r.name) === nq) || (b.otaCode && noMark(b.otaCode) === nq)) hit.set(b.id, { b, gs:[] });
+    });
+    const r = await rpc('searchGuests', { q });
+    if (r.auth) return signOut(r.err);
+    if (r.err) toast(r.err, true);
+    (r.guests || []).forEach(g => { const b = S.bookings.find(x => x.id === g.bookingId); if (!b) return; if (!hit.has(b.id)) hit.set(b.id, { b, gs:[] }); hit.get(b.id).gs.push(g); });
+    lt.search = { q, busy:false, items: [...hit.values()].sort((a, b) => b.b.ci - a.b.ci).slice(0, 80) };
+    if (ui.view === 'luutru' && !$('#modal').childElementCount) render();
   },
   calNew: (d, el, e) => { if (ui.re) return;
     if (!can(d.house, 'datphong', 'them')) return;
@@ -2647,9 +2821,8 @@ const CHG = {
   permAccess: el => { const ms = modalState; if (el.checked) ms.draft[ms.house] = ROLES.letan.p(); else delete ms.draft[ms.house]; drawPerms(); },
   permCell: el => { const p = modalState.draft[modalState.house]; p[el.dataset.m][el.dataset.a] = el.checked; if (el.dataset.a !== 'xem' && el.checked && p[el.dataset.m].xem === false) p[el.dataset.m].xem = true; if (el.dataset.a === 'xem' && !el.checked) Object.keys(p[el.dataset.m]).forEach(a => p[el.dataset.m][a] = false); drawPerms(); },
 };
-// Máy tính: đang ở trang Lưu trú mà bấm Ctrl+V ảnh thì đọc luôn.
-// Lưu trú: dán chữ vào ô "nhấn giữ → Dán" (hoặc dán khi không đứng ở ô nào) thì lọc luôn
-document.addEventListener('paste', e => { if (ui.view !== 'luutru' || !e.clipboardData) return; const a = document.activeElement; if (a && a.matches && a.matches('input') ) return; const t = e.clipboardData.getData('text'); if (t){ e.preventDefault(); ltFromText(t); } });
+// Lưu trú: dán chữ CCCD vào ô "nhấn giữ vào đây → Dán" trong đơn thì lọc và lưu luôn
+document.addEventListener('paste', e => { const t = e.target; if (!t || !t.classList || !t.classList.contains('lt-paste') || !e.clipboardData) return; const s = e.clipboardData.getData('text'); if (s){ e.preventDefault(); t.value = ''; gFromText(t.dataset.b, s); } });
 document.addEventListener('change', e => { const el = e.target.closest('[data-chg]'); if (el && CHG[el.dataset.chg]) CHG[el.dataset.chg](el); });
 let qTimer = null;
 document.addEventListener('input', e => {
@@ -2657,8 +2830,9 @@ document.addEventListener('input', e => {
   // Tên khách: tự viết hoa chữ cái đầu mỗi từ (người dùng 18/12/2026).
   if (el.dataset.inp === 'capName'){ const v = el.value, nv = v.replace(/(^|\s)(\p{Ll})/gu, (m, s, ch) => s + ch.toUpperCase()); if (nv !== v){ const p = el.selectionStart; el.value = nv; try { el.setSelectionRange(p, p); } catch(_){} } }
   // Lưu trú: ngày sinh tự thêm dấu "/" (bàn phím số không có "/"), và giữ chữ đang gõ phòng khi app vẽ lại.
-  if (el.dataset.inp === 'ltDob'){ const d = el.value.replace(/\D/g, '').slice(0, 8), nv = d.length > 4 ? d.slice(0, 2) + '/' + d.slice(2, 4) + '/' + d.slice(4) : d.length > 2 ? d.slice(0, 2) + '/' + d.slice(2) : d; if (nv !== el.value) el.value = nv; }
-  if (el.dataset.inp === 'ltDob' || el.dataset.inp === 'ltF'){ ltReadForm(); clearTimeout(ltRegenT); ltRegenT = setTimeout(ltRegen, 350); }
+  if (el.dataset.inp === 'dobFmt'){ const d = el.value.replace(/\D/g, '').slice(0, 8), nv = d.length > 4 ? d.slice(0, 2) + '/' + d.slice(2, 4) + '/' + d.slice(4) : d.length > 2 ? d.slice(0, 2) + '/' + d.slice(2) : d; if (nv !== el.value) el.value = nv; }
+  // Ô "nhấn giữ → Dán" chữ CCCD: bàn phím nào không báo sự kiện dán thì bắt theo độ dài chữ vừa vào
+  if (el.classList && el.classList.contains('lt-paste') && el.value.length > 40){ const v = el.value; el.value = ''; gFromText(el.dataset.b, v); }
   if (el.dataset.inp === 'calQ'){ clearTimeout(qTimer); qTimer = setTimeout(() => { ui.q = el.value; const pos = el.selectionStart; render(); const n = $('#calQ'); if (n){ n.focus(); try { n.setSelectionRange(pos, pos); } catch(_){} } }, 250); }
   if (el.dataset.inp === 'fPrice') bookingRefresh();
   if (el.dataset.inp === 'fDep') depInfo();
