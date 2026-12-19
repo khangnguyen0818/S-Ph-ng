@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
-<script src="config.js?v=202612190803"></script><title>Sổ Phòng</title></head><body>
+<script src="config.js?v=202612190923"></script><title>Sổ Phòng</title></head><body>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -205,6 +205,10 @@ label.f > input,label.f > select,label.f > textarea{color:var(--ink);font-size:1
 .chip.lt-part{background:color-mix(in srgb,#E0A100 18%,transparent);color:#B07D00}
 .chip.lt-ok,.lt-okt{color:var(--st-in)} .chip.lt-ok{background:color-mix(in srgb,var(--st-in) 14%,transparent)}
 .lt-g{flex-wrap:wrap}
+.lt-gc{border:2px solid var(--gc);border-left-width:8px;background:color-mix(in srgb,var(--gc) 7%,var(--surface))}
+.lt-gc h3{color:var(--gc)} .lt-gc .lt-bkrow{border-top-color:color-mix(in srgb,var(--gc) 30%,var(--line))}
+.lt-gc .rtag{background:color-mix(in srgb,var(--gc) 22%,var(--surface-2))}
+.lt-gc .btn.primary{background:var(--gc);border-color:var(--gc);color:#fff}
 .lt-bkrow{border-top:1px solid var(--line);padding:10px 2px}
 .lt-bkh{display:flex;align-items:center;gap:10px}
 .lt-bkh .main{flex:1;min-width:0} .lt-bkh .main b{display:block;white-space:normal;word-break:break-word;font-size:16px}
@@ -1539,23 +1543,28 @@ async function ltCamScan(onRaw){
 function ltDayBookings(day){
   const hs = housesWith('khach'), ids = new Set(hs.map(h => h.id)), end = day + DAY, today = sod(Date.now());
   const bs = S.bookings.filter(b => ids.has(b.houseId) && ltOvernight(b) && isActive(b) && b.status !== 'block');
-  const arr = bs.filter(b => b.ci >= day && b.ci < end);
+  // Người dùng 19/12/2026: chỉ hiện khách khi đã tới giờ nhận phòng (hoặc đã nhận phòng sớm) cho đỡ rối; ngày đã qua thì hiện hết
+  const now = Date.now(), due = b => b.status === 'inhouse' || b.ci <= now || day < today;
+  const dayAll = bs.filter(b => b.ci >= day && b.ci < end), arr = dayAll.filter(due), later = dayAll.length - arr.length;
   const prev = day === today ? bs.filter(b => b.ci < day && b.status === 'inhouse' && (!ltCnt(b).n || ltCnt(b).d < ltCnt(b).n)) : [];
-  return { arr, prev };
+  return { arr, prev, later };
 }
 // Chia theo nhà / khu (người dùng 18/12/2026: Olie Home tách danh sách Nhà số 11 và Nhà số 19, mỗi nhà khai báo riêng)
 function ltGroupKey(b){ const h = H(b.houseId), r = h && RM(h, b.roomId), g = h && r ? gateOf(h, r) : null; return b.houseId + '|' + (g ? g.id : ''); }
+// Mỗi khu một màu (người dùng 19/12/2026: Nhà số 11 và Nhà số 19 khác màu cho dễ nhìn)
+const LT_GC = ['#2F80ED', '#E67E22', '#27AE60', '#9B51E0', '#EB5757'];
 function ltGroups(list){
   const m = new Map();
   list.forEach(b => { const k = ltGroupKey(b); if (!m.has(k)) m.set(k, []); m.get(k).push(b); });
   const ord = k => { const [hid, gid] = k.split('|'), h = H(hid), gi = (h.gates || []).findIndex(g => g.id === gid); return [hName(hid), gi < 0 ? 999 : gi]; };
   return [...m.entries()].sort((a, b) => { const x = ord(a[0]), y = ord(b[0]); return x[0] === y[0] ? x[1] - y[1] : x[0].localeCompare(y[0], 'vi'); })
     .map(([k, bs]) => { const [hid, gid] = k.split('|'), h = H(hid), g = (h.gates || []).find(x => x.id === gid);
-      return { k, bs, name: g ? g.name : hName(hid), sub: g ? hName(hid) + (g.address ? ' · ' + g.address : '') : '' }; });
+      const gi = g ? (h.gates || []).indexOf(g) : -1;
+      return { k, bs, name: g ? g.name : hName(hid), sub: g ? hName(hid) + (g.address ? ' · ' + g.address : '') : '', color: gi < 0 ? '' : LT_GC[gi % LT_GC.length] }; });
 }
 function vLuuTru(){
   const hs = housesWith('khach'), today = sod(Date.now()), day = ui.ltDay || today, multi = hs.length > 1;
-  const { arr, prev } = ltDayBookings(day), all = arr.concat(prev);
+  const { arr, prev, later } = ltDayBookings(day), all = arr.concat(prev);
   const miss = all.filter(ltLateMiss).length;
   const roomN = b => { const r = RM(H(b.houseId), b.roomId); return r ? r.name : '?'; };
   // Người dùng 19/12/2026: hiện đủ tên; khách đã có CCCD mà chưa khai thì hiện sẵn mã QR ngay trong danh sách để quét liền, không phải bấm
@@ -1581,7 +1590,7 @@ function vLuuTru(){
   const groups = ltGroups(all).map(G => {
     const a = G.bs.filter(b => !prevIds.has(b.id)).sort(byRoom), p = G.bs.filter(b => prevIds.has(b.id)).sort(byRoom);
     const left = G.bs.reduce((s, b) => s + Math.max(0, ltCnt(b).n - ltCnt(b).d), 0), gm = G.bs.filter(ltLateMiss).length;
-    return `<div class="card lt-grp" style="margin-bottom:14px">
+    return `<div class="card lt-grp${G.color ? ' lt-gc' : ''}" style="margin-bottom:14px${G.color ? ';--gc:' + G.color : ''}">
       <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><div><h3 style="margin:0">${esc(G.name)}</h3>${G.sub ? `<span class="muted small">${esc(G.sub)}</span>` : ''}</div><span class="grow"></span>
         <button class="btn primary" data-act="ltSeqStart" data-g="${G.k}" ${left ? '' : 'disabled'}>▶ Khai báo ${left ? `(${left} người)` : 'xong'}</button></div>
       ${gm ? `<div class="err" style="margin-bottom:8px">${gm} lượt chưa có CCCD.</div>` : ''}
@@ -1595,10 +1604,10 @@ function vLuuTru(){
     <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap">
       <button class="btn sm" data-act="ltDay" data-d="-1">‹</button><b>${WD[new Date(day).getDay()]} ${fDY(day)}</b><button class="btn sm" data-act="ltDay" data-d="1">›</button>
       ${day !== today ? '<button class="btn sm" data-act="ltDay" data-d="0">Hôm nay</button>' : ''}<span class="grow"></span>
-      <span class="muted small">${all.length} lượt${miss ? ` · <span class="late-text">${miss} thiếu CCCD</span>` : ''}</span>
+      <span class="muted small">${all.length} lượt${later ? ` · còn ${later} lượt chưa tới giờ nhận` : ''}${miss ? ` · <span class="late-text">${miss} thiếu CCCD</span>` : ''}</span>
     </div>
   </div>
-  ${groups || '<div class="card" style="margin-bottom:14px"><div class="empty">Không có khách qua đêm / theo đêm đến trong ngày này.</div></div>'}
+  ${groups || `<div class="card" style="margin-bottom:14px"><div class="empty">${later ? 'Chưa tới giờ nhận phòng của khách nào. Khách sẽ hiện ở đây khi tới giờ nhận.' : 'Không có khách qua đêm / theo đêm đến trong ngày này.'}</div></div>`}
   <div class="card"><div class="sec-head" style="margin-top:0"><h3>Tìm khách</h3><span class="muted small">theo tên, số CCCD / hộ chiếu, SĐT, phòng · gồm cả khách theo giờ</span></div>
     <div class="row" style="gap:8px"><input id="lt-q" placeholder="Nhập tên, số CCCD, SĐT hoặc phòng" value="${esc(s ? s.q : '')}" style="flex:1" enterkeyhint="search"><button class="btn primary" data-act="ltSearch">Tìm</button></div>
     ${s ? (s.busy ? '<div class="muted small" style="margin-top:8px">Đang tìm…</div>' : `<div class="list" style="margin-top:8px">${s.items.map(it => { const b = it.b; return `<div class="li click" data-act="openBk" data-id="${b.id}"><span class="rtag">${esc(roomN(b))}</span><div class="main"><b>${esc(guestName(b))}</b><span class="small muted">${multi ? esc(hName(b.houseId)) + ' · ' : ''}${fD(b.ci)}/${new Date(b.ci).getFullYear()} → ${fD(b.co)} · ${BKIND[b.kind]}${b.guest.phone ? ' · ' + esc(b.guest.phone) : ''}${it.gs.length ? '<br>' + it.gs.map(g => esc(g.name) + ' (' + esc(g.idNo) + ')').join(', ') : ''}</span></div></div>`; }).join('') || '<div class="empty">Không tìm thấy.</div>'}</div>`) : ''}
