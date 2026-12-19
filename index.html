@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
-<script src="config.js?v=202612190923"></script><title>Sổ Phòng</title></head><body>
+<script src="config.js?v=202612200000"></script><title>Sổ Phòng</title></head><body>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1445,7 +1445,7 @@ function ltBkHtml(b){
   const head = `<div class="row" style="align-items:center;gap:8px"><h3 style="margin:0">Khách lưu trú</h3>${need ? ltStatus(b) : '<span class="muted small">khách theo giờ: không bắt buộc</span>'}</div>`;
   // Người dùng 19/12/2026: nút Dán / Quét phải hiện ngay, không chờ tải danh sách khách từ máy chủ
   const rows = !gs ? '<div class="muted small">Đang tải danh sách khách đã lưu…</div>' : gs.map(g => `<div class="li lt-g">
-      <div class="main"><b>${esc(g.name)}</b><span class="small muted">${g.kind === 'passport' ? 'Hộ chiếu ' + esc(g.idNo) + ' · ' + esc(g.nat) : 'CCCD ' + esc(g.idNo)} · ${esc(g.dob)} · ${esc(g.sex)}${g.declared ? ' · <span class="lt-okt">✓ đã khai</span>' : ''}</span></div>
+      <div class="main"><b>${esc(g.name)}</b><span class="small muted">${g.kind === 'passport' ? 'Hộ chiếu ' + esc(g.idNo) + ' · ' + esc(g.nat) + (g.visaTo ? ' · visa đến ' + esc(g.visaTo) : '') : 'CCCD ' + esc(g.idNo)} · ${esc(g.dob)} · ${esc(g.sex)}${g.declared ? ' · <span class="lt-okt">✓ đã khai</span>' : ''}</span></div>
       <button class="btn sm primary" data-act="gShow" data-b="${b.id}" data-id="${g.id}">${g.kind === 'passport' ? 'Xem' : 'Mã QR'}</button>
       ${canEd ? `<button class="btn sm" data-act="gEdit" data-b="${b.id}" data-id="${g.id}">Sửa</button>` : ''}
       ${canDel ? `<button class="btn sm ${ltDelArm === g.id ? 'danger' : ''}" data-act="gDel" data-b="${b.id}" data-id="${g.id}">${ltDelArm === g.id ? 'Bấm lần nữa để xóa' : 'Xóa'}</button>` : ''}</div>`).join('');
@@ -1462,16 +1462,17 @@ function ltFormHtml(){
     <label class="f">Ngày sinh<input id="ge-dob" data-inp="dobFmt" inputmode="numeric" maxlength="10" placeholder="dd/mm/yyyy" value="${esc(g.dob || '')}"${bad('dob')}></label></div>
     <label class="f">Họ và tên${pp ? ' (như trên hộ chiếu)' : ''}<input id="ge-name" autocapitalize="characters" value="${esc(g.name || '')}"${bad('name')}></label>
     <div class="f">Giới tính<div class="row" style="gap:8px;margin-top:4px">${['Nam', 'Nữ'].map(s => `<button type="button" class="btn ${g.sex === s ? 'primary' : ''}" data-act="geSex" data-v="${s}"${bad('sex')}>${s}</button>`).join('')}</div></div>
-    ${pp ? `<label class="f">Quốc tịch<input id="ge-nat" value="${esc(g.nat || '')}" placeholder="Ví dụ: Hàn Quốc"></label>` : `<label class="f">Nơi thường trú (không bắt buộc)<input id="ge-addr" value="${esc(g.addr || '')}"></label>`}
+    ${pp ? `<div class="grid2"><label class="f">Quốc tịch<input id="ge-nat" value="${esc(g.nat || '')}" placeholder="Ví dụ: Hàn Quốc"></label><label class="f">Thời hạn visa<input id="ge-visa" data-inp="dobFmt" inputmode="numeric" maxlength="10" placeholder="dd/mm/yyyy" value="${esc(g.visaTo || '')}"></label></div>` : `<label class="f">Nơi thường trú (không bắt buộc)<input id="ge-addr" value="${esc(g.addr || '')}"></label>`}
     <div class="row" style="gap:8px;margin-top:10px"><button class="btn primary" data-act="geSave">Lưu</button><button class="btn" data-act="geCancel">Hủy</button></div>`;
 }
 function geRead(){
   if (!ltEdit) return null; const g = ltEdit.g, v = id => { const el = $('#' + id); return el ? el.value.trim() : null; };
-  const id = v('ge-id'), name = v('ge-name'), dob = v('ge-dob'), nat = v('ge-nat'), addr = v('ge-addr');
+  const id = v('ge-id'), name = v('ge-name'), dob = v('ge-dob'), nat = v('ge-nat'), addr = v('ge-addr'), visa = v('ge-visa');
   if (id !== null) g.idNo = g.kind === 'passport' ? id.toUpperCase().replace(/[^A-Z0-9]/g, '') : id.replace(/\D/g, '');
   if (name !== null) g.name = name.replace(/\s+/g, ' ').toUpperCase();
   if (dob !== null){ const d = dob.replace(/\D/g, ''); g.dob = d.length === 8 ? d.slice(0, 2) + '/' + d.slice(2, 4) + '/' + d.slice(4) : dob; }
   if (nat !== null) g.nat = nat; if (addr !== null) g.addr = addr;
+  if (visa !== null){ const d = visa.replace(/\D/g, ''); g.visaTo = d.length === 8 ? d.slice(0, 2) + '/' + d.slice(2, 4) + '/' + d.slice(4) : visa; }
   return g;
 }
 async function gSave(bid, g){
@@ -1508,7 +1509,7 @@ async function ltSeqDraw(){
   const cp = (lbl, v) => `<div class="ltov-cp"><span class="muted small">${lbl}</span><b>${esc(v || '—')}</b>${v ? `<button class="btn sm" data-act="cpText" data-v="${esc(v)}">Chép</button>` : ''}</div>`;
   const stay = `<div class="ltov-stay"><div><span class="muted small">Phòng</span><b>${esc(r ? r.name : '?')}</b><span class="muted small">${esc(r && gateOf(h, r) ? gateOf(h, r).name : h.name)}</span></div><div><span class="muted small">Ngày đi dự kiến</span><b>${fDY(b.co)}</b><span class="muted small">${fT(b.co)}</span></div></div>`;
   ov.innerHTML = `<div class="ltov-top"><b>Khai báo lưu trú</b><span class="muted">${ltSeq.i + 1}/${ltSeq.list.length}</span><span class="grow"></span><button class="btn sm" data-act="ltSeqClose">Đóng</button></div>
-    <div class="ltov-b">${pp ? `<div class="note" style="margin-bottom:8px">Khách nước ngoài: không có mã QR, chép từng ô sang app khai báo.</div>${cp('Số hộ chiếu', g.idNo)}${cp('Họ tên', g.name)}${cp('Ngày sinh', g.dob)}${cp('Giới tính', g.sex)}${cp('Quốc tịch', g.nat)}`
+    <div class="ltov-b">${pp ? `<div class="note" style="margin-bottom:8px">Khách nước ngoài: không có mã QR, chép từng ô sang app khai báo.</div>${cp('Số hộ chiếu', g.idNo)}${cp('Họ tên', g.name)}${cp('Ngày sinh', g.dob)}${cp('Giới tính', g.sex)}${cp('Quốc tịch', g.nat)}${cp('Thời hạn visa', g.visaTo)}`
       : `<div class="ltov-qr" id="ltov-qr"><div class="muted">Đang tạo mã…</div></div><div class="lt-name">${esc(g.name)}</div><div class="muted">CCCD ${esc(g.idNo)}</div>`}
       ${stay}${g.declared ? `<div class="lt-okt" style="margin-top:8px">✓ Đã đánh dấu khai báo lúc ${fDT(g.declared)}</div>` : ''}</div>
     <div class="ltov-f">${g.declared ? '' : `<button class="btn" data-act="ltSeqSkip">${last ? 'Để sau' : 'Bỏ qua'}</button>`}<button class="btn primary" data-act="ltSeqDone">${g.declared ? (last ? 'Xong' : 'Tiếp') : (last ? 'Đã khai, xong' : 'Đã khai, tiếp')}</button></div>`;
@@ -1576,7 +1577,7 @@ function vLuuTru(){
     if (g.declared) return `<div class="lt-gdone"><span class="lt-okt">✓</span><b>${esc(g.name)}</b><span class="muted small">đã khai ${fT(g.declared)}</span><span class="grow"></span><button class="btn sm" data-act="gShow" data-b="${b.id}" data-id="${g.id}">${pp ? 'Xem' : 'Mã QR'}</button></div>`;
     const cp = (lbl, v) => `<div class="ltov-cp"><span class="muted small">${lbl}</span><b>${esc(v || '—')}</b>${v ? `<button class="btn sm" data-act="cpText" data-v="${esc(v)}">Chép</button>` : ''}</div>`;
     return `<div class="lt-gq">
-      ${pp ? `${cp('Hộ chiếu', g.idNo)}${cp('Họ tên', g.name)}${cp('Ngày sinh', g.dob)}${cp('Giới tính', g.sex)}${cp('Quốc tịch', g.nat)}`
+      ${pp ? `${cp('Hộ chiếu', g.idNo)}${cp('Họ tên', g.name)}${cp('Ngày sinh', g.dob)}${cp('Giới tính', g.sex)}${cp('Quốc tịch', g.nat)}${cp('Thời hạn visa', g.visaTo)}`
         : `<div class="lt-gqr" data-qr="${g.id}" data-b="${b.id}"><span class="muted small">Đang tạo mã…</span></div><div class="lt-gname">${esc(g.name)}</div><div class="muted small">CCCD ${esc(g.idNo)} · ${esc(g.dob)}</div>`}
       ${canD ? `<button class="btn primary lt-gok" data-act="gDeclare" data-b="${b.id}" data-id="${g.id}">✓ Đã khai xong người này</button>` : ''}</div>`;
   };
@@ -2586,7 +2587,7 @@ const A = {
     try { text = await navigator.clipboard.readText(); } catch(e){ return fallback('Máy chưa cho phép dán. Nhấn giữ vào ô "Hoặc nhấn giữ vào đây" → Dán.'); }
     gFromText(bid, text);
   },
-  gForeign: d => { ltEdit = { bid: d.b, g: { kind:'passport', idNo:'', name:'', dob:'', sex:'', nat:'' }, miss: [] }; ltRefresh(d.b); },
+  gForeign: d => { ltEdit = { bid: d.b, g: { kind:'passport', idNo:'', name:'', dob:'', sex:'', nat:'', visaTo:'' }, miss: [] }; ltRefresh(d.b); },
   gEdit: d => { const g = (GU[d.b] || []).find(x => x.id === d.id); if (!g) return; ltEdit = { bid: d.b, g: { ...g }, miss: [] }; ltRefresh(d.b); },
   gDel: async d => {
     if (ltDelArm !== d.id){ ltDelArm = d.id; ltRefresh(d.b); setTimeout(() => { if (ltDelArm === d.id){ ltDelArm = null; ltRefresh(d.b); } }, 4000); return; }
@@ -2608,6 +2609,7 @@ const A = {
     if (!/^\d{2}\/\d{2}\/\d{4}$/.test(g.dob || '')) return toast('Ngày sinh: gõ 8 số, ví dụ 05031990.', true);
     if (!g.sex) return toast('Chọn giới tính Nam hoặc Nữ.', true);
     if (pp && !g.nat) return toast('Nhập quốc tịch.', true);
+    if (pp && !/^\d{2}\/\d{2}\/\d{4}$/.test(g.visaTo || '')) return toast('Nhập thời hạn visa: gõ 8 số, ví dụ 15032027.', true);
     gSave(ltEdit.bid, g);
   },
   ltSeqStart: async d => {
