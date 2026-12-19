@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
-<script src="config.js?v=202612190102"></script><title>Sổ Phòng</title></head><body>
+<script src="config.js?v=202612190803"></script><title>Sổ Phòng</title></head><body>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -713,7 +713,7 @@ function vToday(){
   const dirty = hkItems(hkH).filter(i => i.cat <= 2 || i.cat === 4);   // gồm cả phòng khách yêu cầu dọn
   const multi = hs.length > 1;
   // Khai báo lưu trú: khách qua đêm / theo đêm đang ở hoặc đến hôm nay mà chưa có CCCD
-  const ltMiss = b => can(b.houseId, 'khach') && ltOvernight(b) && !ltCnt(b).n;
+  const ltMiss = b => can(b.houseId, 'khach') && ltLateMiss(b);
   const ltMissN = bs.filter(b => (b.status === 'inhouse' || (b.status === 'booked' && b.ci < E)) && ltMiss(b)).length;
   const roomCell = b => { const h = H(b.houseId), r = RM(h, b.roomId); return `<span class="rtag">${esc(r ? r.name : '?')}</span>`; };
   const hc = b => multi ? `<span class="chip house">${esc(hName(b.houseId))}</span> ` : '';
@@ -1401,6 +1401,8 @@ async function ltFillQr(){
 }
 const ltOvernight = b => b.kind === 'dem' || b.kind === 'quadem';
 const ltCnt = b => b.lt || { n:0, d:0 };
+// Người dùng 19/12/2026: chỉ báo "Thiếu CCCD" khi đã qua giờ nhận phòng (hoặc khách đã nhận phòng) cho đỡ rối
+const ltLateMiss = b => ltOvernight(b) && !ltCnt(b).n && (b.status === 'inhouse' || b.ci <= Date.now());
 const gQrRaw = g => g.raw || cccdRaw({ id:g.idNo, name:g.name, dob:g.dob, sex:g.sex, addr:g.addr });
 async function loadGuests(ids){
   ids = [...new Set(ids)].filter(Boolean); if (!ids.length) return true;
@@ -1429,7 +1431,7 @@ function ltRefresh(bid){
 }
 function ltStatus(b){
   const c = ltCnt(b);
-  if (!c.n) return ltOvernight(b) ? '<span class="chip lt-miss">Thiếu CCCD</span>' : '';
+  if (!c.n) return ltLateMiss(b) ? '<span class="chip lt-miss">Thiếu CCCD</span>' : '';
   return c.d >= c.n ? `<span class="chip lt-ok">✓ Đã khai ${c.n}</span>` : `<span class="chip lt-part">Chưa khai ${c.n - c.d}/${c.n}</span>`;
 }
 function ltBkHtml(b){
@@ -1554,7 +1556,7 @@ function ltGroups(list){
 function vLuuTru(){
   const hs = housesWith('khach'), today = sod(Date.now()), day = ui.ltDay || today, multi = hs.length > 1;
   const { arr, prev } = ltDayBookings(day), all = arr.concat(prev);
-  const miss = all.filter(b => !ltCnt(b).n).length;
+  const miss = all.filter(ltLateMiss).length;
   const roomN = b => { const r = RM(H(b.houseId), b.roomId); return r ? r.name : '?'; };
   // Người dùng 19/12/2026: hiện đủ tên; khách đã có CCCD mà chưa khai thì hiện sẵn mã QR ngay trong danh sách để quét liền, không phải bấm
   const need = all.filter(b => ltCnt(b).n && !GU[b.id]).map(b => b.id);
@@ -1578,7 +1580,7 @@ function vLuuTru(){
   const prevIds = new Set(prev.map(b => b.id));
   const groups = ltGroups(all).map(G => {
     const a = G.bs.filter(b => !prevIds.has(b.id)).sort(byRoom), p = G.bs.filter(b => prevIds.has(b.id)).sort(byRoom);
-    const left = G.bs.reduce((s, b) => s + Math.max(0, ltCnt(b).n - ltCnt(b).d), 0), gm = G.bs.filter(b => !ltCnt(b).n).length;
+    const left = G.bs.reduce((s, b) => s + Math.max(0, ltCnt(b).n - ltCnt(b).d), 0), gm = G.bs.filter(ltLateMiss).length;
     return `<div class="card lt-grp" style="margin-bottom:14px">
       <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><div><h3 style="margin:0">${esc(G.name)}</h3>${G.sub ? `<span class="muted small">${esc(G.sub)}</span>` : ''}</div><span class="grow"></span>
         <button class="btn primary" data-act="ltSeqStart" data-g="${G.k}" ${left ? '' : 'disabled'}>▶ Khai báo ${left ? `(${left} người)` : 'xong'}</button></div>
